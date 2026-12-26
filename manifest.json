@@ -3,7 +3,15 @@
   "short_name": "VOCAB",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f6f7f5",
-  "theme_color": "#131f18",
-  "lang": "ko"
+  "background_color": "#eef1ef",
+  "theme_color": "#142019",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

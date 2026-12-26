@@ -137,6 +137,26 @@
   }
 
   /**
+   * Load-balancing fuzzing (Anki FSRS best practice):
+   * For intervals >= 4 days, pick the least crowded day within +/- 1 day (or +/- 2 for >= 15d)
+   * using a map of existing due counts per dayOffset -> count.
+   */
+  function balanceInterval(baseInterval, dueCountByOffset) {
+    if (!dueCountByOffset || baseInterval < 4) return baseInterval;
+    const spread = baseInterval >= 15 ? 2 : 1;
+    let bestDay = baseInterval;
+    let bestLoad = Infinity;
+    for (let d = Math.max(2, baseInterval - spread); d <= baseInterval + spread; d++) {
+      const load = dueCountByOffset[d] || 0;
+      if (load < bestLoad || (load === bestLoad && Math.abs(d - baseInterval) < Math.abs(bestDay - baseInterval))) {
+        bestLoad = load;
+        bestDay = d;
+      }
+    }
+    return bestDay;
+  }
+
+  /**
    * Map reaction time (seconds) + user intent ('good'|'hard'|'again') to FSRS grade (1..4).
    * 3-Zone Reflex Rule (when rtWeighted === true):
    * - <= 1.5s: good -> Easy (<=1.2s) or Good (1.2~1.5s); hard -> Hard; again -> Again
@@ -168,6 +188,7 @@
     nextRecallStability,
     nextForgetStability,
     review,
+    balanceInterval,
     currentRetrievability,
     mapRtToGrade,
   };

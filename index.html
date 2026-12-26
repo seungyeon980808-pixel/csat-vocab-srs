@@ -6,10 +6,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="VOCAB" />
-  <meta name="theme-color" content="#f2f4f2" />
+  <meta name="theme-color" content="#eef1ef" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="manifest" href="manifest.json" />
   <title>VOCAB — FSRS 1초 컷 수능 영단어</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div class="shell">
@@ -31,7 +33,7 @@
         <div class="mini-metrics" aria-label="요약 지표">
           <span>오늘 <b id="statToday">0</b></span>
           <span>복습 <b id="statDue">0</b></span>
-          <span>정착 <b id="statMastered">0</b><small>/2000</small></span>
+          <span>정착 <b id="statMastered">0</b><small id="statTotalDenom">/2000</small></span>
           <span class="hide-sm">커버 <b id="statCoverage">0%</b></span>
         </div>
         <div class="tool-group">
@@ -50,6 +52,7 @@
           <select id="selectMode" class="flat-select" aria-label="학습 모드">
             <option value="smart">오늘의 최적 세션</option>
             <option value="deck-freq">수능 빈출순</option>
+            <option value="chunks">수능 숙어·연어 160</option>
             <option value="deck-day">DAY 1–50순</option>
             <option value="due-all">복습 대기만</option>
             <option value="weak-all">취약 · 거머리 집중</option>
@@ -60,8 +63,9 @@
         </div>
         <div class="rail-cell rail-stage">
           <button id="btnStage1" class="seg-btn active">영→한</button>
-          <button id="btnStage2" class="seg-btn locked">기출문맥</button>
-          <button id="btnQuizMode" class="seg-btn" title="4지선다 스피드 퀴즈 전환">4지선다</button>
+          <button id="btnStage2" class="seg-btn locked">문맥</button>
+          <button id="btnQuizMode" class="seg-btn" title="4지선다 스피드 퀴즈">퀴즈</button>
+          <button id="btnAudioMode" class="seg-btn" title="러닝·이동용 핸즈프리 오디오 인출">오디오</button>
         </div>
         <div class="rail-cell rail-size">
           <button class="size-btn active" data-size="15">15</button>
@@ -91,7 +95,7 @@
         <div id="sessionComplete" class="complete-pane hidden">
           <p class="eyebrow">SESSION COMPLETE</p>
           <h2 id="completeTitle">이번 세션을 마쳤습니다</h2>
-          <p id="completeDesc" class="complete-desc">FSRS가 각 단어의 기억 안정성에 맞춰 다음 복습 시점을 계산했습니다.</p>
+          <p id="completeDesc" class="complete-desc">FSRS가 각 단어의 기억 안정성과 일일 부하 분산에 맞춰 다음 복습을 예약했습니다.</p>
           <div class="complete-actions">
             <button id="btnMoreSession" class="btn-solid">계속 학습하기</button>
             <button id="btnNextDeck" class="btn-line">다음 세트</button>
@@ -99,7 +103,7 @@
           </div>
         </div>
 
-        <!-- Floating Tactile Card -->
+        <!-- Floating Tactile Card (Fixed Height = 0px Layout Shift) -->
         <article id="flashcard" class="card">
           <div class="card-head">
             <div class="card-head-left">
@@ -110,11 +114,30 @@
             </div>
             <div class="card-head-right">
               <span id="cardDsrBadge" class="dsr-tag mono hidden" title="FSRS 현재 인출확률(R) · 기억안정성(S)">R 90% · S 4d</span>
+              <button id="btnGraduate" class="grad-btn" title="이미 완벽히 아는 단어 즉시 졸업 (X)">이미 앎 <kbd>X</kbd></button>
             </div>
           </div>
 
-          <!-- Stable Center Area -->
+          <!-- Stable Top-Anchored Center Area -->
           <div id="cardTapArea" class="card-center">
+            <!-- Hands-Free Audio Mode Panel -->
+            <div id="audioPanel" class="audio-panel hidden">
+              <span class="eyebrow">HANDS-FREE DUAL CODING</span>
+              <h2 id="audioWord" class="word">provide</h2>
+              <p id="audioPhase" class="audio-phase">재생을 누르면 영어 → 1.8초 정적(인출) → 한국어 뜻이 자동 반복됩니다.</p>
+              <div id="audioMeaningPreview" class="audio-meaning hidden"></div>
+              <div class="audio-controls">
+                <button id="btnAudioPlay" class="btn-solid">재생 시작</button>
+                <button id="btnAudioSkip" class="btn-line">다음 단어</button>
+                <select id="selectAudioGap" class="flat-select boxed" aria-label="인출 대기 시간">
+                  <option value="1500">정적 1.5초</option>
+                  <option value="2000" selected>정적 2.0초</option>
+                  <option value="3000">정적 3.0초</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Standard Word Block -->
             <div id="wordBlock" class="word-block">
               <div class="word-line">
                 <h1 id="cardWord" class="word">provide</h1>
@@ -128,7 +151,7 @@
               </div>
             </div>
 
-            <!-- Context Transfer Quote (Stage 2 or Auto-Evolved Long-Term Review) -->
+            <!-- Context Transfer Quote -->
             <blockquote id="stage2SentenceBox" class="quote stage2-quote hidden">
               <div class="quote-head-row">
                 <span id="stage2Cap" class="quote-cap">기출 문맥 전이 — 밑줄 어휘의 뜻 떠올리기</span>
@@ -147,12 +170,23 @@
                 <span id="leechPill" class="leech-pill hidden">거머리 주의</span>
               </div>
 
+              <!-- Polysemy-formatted Meaning -->
               <div id="cardMeaning" class="meaning">제공하다, 공급하다, 준비하다</div>
 
-              <!-- Contrastive Confusable Pairs -->
-              <div id="confusableBox" class="confusable-box hidden">
-                <span class="conf-label">혼동 대조</span>
-                <div id="confusableList" class="conf-items"></div>
+              <!-- Deep Cognitive Aids (Morphology + Paraphrasing Syn/Ant + Confusables) -->
+              <div id="aidStack" class="aid-stack hidden">
+                <div id="morphRow" class="aid-row morph hidden">
+                  <span class="aid-tag">어근</span>
+                  <span id="morphText"></span>
+                </div>
+                <div id="synAntRow" class="aid-row syn hidden">
+                  <span class="aid-tag">연관</span>
+                  <span id="synAntText"></span>
+                </div>
+                <div id="confusableBox" class="aid-row conf hidden">
+                  <span class="aid-tag">혼동</span>
+                  <span id="confusableList"></span>
+                </div>
               </div>
 
               <!-- Rotating Real CSAT Exam Quotation -->
@@ -173,12 +207,15 @@
             </div>
           </div>
 
-          <!-- Unified Reflex Telemetry + Action Dock (Aligned directly where eye & thumb meet!) -->
-          <div class="action-dock">
+          <!-- Unified Reflex Telemetry + Action Dock (0px vertical shift!) -->
+          <div id="actionDock" class="action-dock">
             <div class="reflex-dock-bar">
               <div class="reflex-dock-top">
-                <span id="reflexFeedback" class="reflex-status fast">1.5초 이내 반사신경 측정 중</span>
-                <span id="reflexTimer" class="timer mono fast">0.0s</span>
+                <span id="reflexFeedback" class="reflex-status fast">1.5초 이내 · 1초 컷 통과 구간</span>
+                <div class="timer-right">
+                  <button id="btnPauseTimer" class="pause-pill" title="타이머 일시정지 / 재개 (P)">일시정지</button>
+                  <span id="reflexTimer" class="timer mono fast">0.0s</span>
+                </div>
               </div>
               <div class="pulse-track" aria-hidden="true">
                 <div id="pulseFill" class="pulse-fill fast"></div>
@@ -221,7 +258,7 @@
 
         <!-- Minimal Shortcut Legend -->
         <p class="shortcut-bar mono">
-          <span id="shortcutLegend">확인 Space · 모름 ⌥ (1) · 헷갈림/느림 ⌘ (2) · 1초 컷 Space (3) · 다른예문 E · 발음 S · 되돌리기 Z</span>
+          <span id="shortcutLegend">확인 Space · 모름 ⌥ · 헷갈림/보류 ⌘ · 1초 컷 Space · 이미앎 X · 일시정지 P · 예문 E · 발음 S · 취소 Z</span>
         </p>
       </section>
     </main>
@@ -231,13 +268,14 @@
       <div class="panel-card">
         <div class="section-head">
           <div>
-            <h2>세트별 기억 정착 · 단어 검색</h2>
-            <p>진한 초록은 장기 정착(S ≥ 3일), 연한 초록은 단기 학습중 단어입니다.</p>
+            <h2>세트별 기억 정착 · 통합 검색</h2>
+            <p>워드마스터 2,000단어 + 2017–2024 기출 핵심 숙어·연어 160개를 모두 검색·관리합니다.</p>
           </div>
           <div class="head-controls">
-            <input id="inputWordSearch" type="search" class="search-input" placeholder="단어·뜻·메모 검색..." />
+            <input id="inputWordSearch" type="search" class="search-input" placeholder="단어·숙어·뜻·메모 검색..." />
             <select id="selectDeckOrderView" class="flat-select boxed">
               <option value="freq">수능 빈출순 (50세트)</option>
+              <option value="chunks">수능 숙어·연어 (4세트)</option>
               <option value="day">DAY 1–50</option>
             </select>
           </div>
@@ -253,7 +291,7 @@
         <div class="section-head">
           <div>
             <h2>나의 도달 현황 및 FSRS 분석</h2>
-            <p>수능 1등급 어휘 완성까지의 현재 위치, 기억 안정성, 향후 복습 일정을 한눈에 확인합니다.</p>
+            <p>수능 1등급 어휘 완성까지의 현재 위치, 실제 기억률, 향후 복습 일정을 한눈에 확인합니다.</p>
           </div>
           <button id="btnStartWeakFromStats" class="btn-solid">취약 · 거머리 바로 복습</button>
         </div>
@@ -274,7 +312,7 @@
                 </div>
               </div>
               <div class="ring-caption">
-                <strong>단어 도달률</strong>
+                <strong>어휘 도달률 (졸업 포함)</strong>
                 <span id="ringMasterSub" class="mono">0 / 2000 단어</span>
               </div>
             </div>
@@ -323,17 +361,23 @@
             <strong id="kpiStreak" class="mono accent-green">0일</strong>
           </div>
           <div class="kpi-cell">
-            <span class="kpi-label">1초 컷 비율</span>
-            <strong id="kpiGoodRate" class="mono accent-green">0%</strong>
+            <span class="kpi-label">실제 기억률 (True R)</span>
+            <strong id="kpiTrueRetention" class="mono accent-green">—</strong>
           </div>
           <div class="kpi-cell">
             <span class="kpi-label">평균 반응속도</span>
             <strong id="kpiAvgSpeed" class="mono">—</strong>
           </div>
           <div class="kpi-cell">
-            <span class="kpi-label">평균 인출 확률 (R)</span>
+            <span class="kpi-label">현재 평균 R</span>
             <strong id="kpiAvgR" class="mono accent-green">—</strong>
           </div>
+        </div>
+
+        <!-- True Retention Diagnostic Callout -->
+        <div id="retentionAdviceBox" class="advice-strip">
+          <span class="advice-badge mono">FSRS 진단</span>
+          <span id="retentionAdviceText">복습 데이터가 쌓이면 목표 기억률 대비 실제 기억률을 자동 진단합니다.</span>
         </div>
 
         <!-- Heatmap & Upcoming Forecast -->
@@ -353,7 +397,7 @@
 
           <div class="stats-panel">
             <div class="panel-head">
-              <h3>향후 7일 FSRS 복습 예정량</h3>
+              <h3>향후 7일 FSRS 복습 예정량 (자동 분산)</h3>
               <span id="forecastTotalLabel" class="mono muted-sm">0개 예정</span>
             </div>
             <div id="forecastChart" class="week-chart"></div>
@@ -381,7 +425,7 @@
 
           <div class="stats-panel">
             <div class="panel-head">
-              <h3>선택 분포 (누적 <span id="kpiTotalReviews">0</span>회)</h3>
+              <h3>선택 분포 (누적 <span id="kpiTotalReviews">0</span>회 · 1초컷 <span id="kpiGoodRate">0%</span>)</h3>
               <span id="distCounts" class="mono muted-sm">1초 컷 0 · 애매 0 · 모름 0</span>
             </div>
             <div class="stacked-bar">
@@ -391,7 +435,7 @@
             </div>
             <div class="legend-inline mono">
               <span><i class="dot mid"></i>1초 컷</span>
-              <span><i class="dot short"></i>헷갈림/느림</span>
+              <span><i class="dot short"></i>헷갈림/보류</span>
               <span><i class="dot again"></i>모름</span>
             </div>
           </div>
@@ -401,7 +445,7 @@
         <div class="stats-two-col">
           <div class="stats-panel">
             <div class="panel-head">
-              <h3>인출 반응속도 (RT → FSRS 등급)</h3>
+              <h3>인출 반응속도 (1.5초 / 3.0초)</h3>
               <span id="speedAvgLabel" class="mono muted-sm">평균 —</span>
             </div>
             <div class="speed-rows">
@@ -457,51 +501,58 @@
       <div class="panel-card">
         <div class="section-head">
           <div>
-            <h2>FSRS · 인지과학 설계 원리</h2>
-            <p>2024–2026 최신 기억 연구와 FSRS DSR 수학 모델이 이 앱에 통합되어 있습니다.</p>
+            <h2>FSRS · 인지과학 최종 설계 원리</h2>
+            <p>수능 영어 1등급 어휘 자동화와 장기기억 정착을 위해 통합된 8가지 과학적 장치입니다.</p>
           </div>
         </div>
         <div class="principle-list">
           <div class="principle-row">
             <span class="principle-num mono">01</span>
             <div>
-              <h3>FSRS (DSR 기억 모델) — 복습량 20–30% 절감</h3>
-              <p>1987년산 SM-2 대신 각 단어의 <strong>난이도(D)·안정성(S)·현재 인출 확률(R)</strong>을 거듭제곱 망각곡선으로 계산합니다. 막 잊어버리려는 시점(목표 기억률 90%)에 정확히 복습할수록 안정성(S)이 가장 크게 상승하며, Ease Hell(복습 지옥)이 발생하지 않습니다.</p>
+              <h3>FSRS (DSR 모델) + 복습 부하 자동 분산 (Load Balancing)</h3>
+              <p>각 단어의 난이도(D)·안정성(S)·인출 확률(R)을 거듭제곱 망각곡선으로 계산하고, 4일 이상 간격은 <code>±1~2일</code> 중 가장 한가한 날로 자동 분산해 복습 폭탄을 막습니다.</p>
             </div>
           </div>
           <div class="principle-row">
             <span class="principle-num mono">02</span>
             <div>
-              <h3>반응속도(RT) 3단계 잠금 규칙</h3>
-              <p><strong>1.5초 이내</strong>만 ‘1초 컷’ 통과가 열리고(≤1.2초 <code>Easy</code>, 1.2–1.5초 <code>Good</code>), <strong>1.5–3.0초</strong>는 ‘1초 컷’이 잠겨 <code>느림·보류</code> 또는 <code>모름</code>만 선택됩니다. <strong>3.0초를 초과</strong>하면 시험장 기준 미달로 자동 <code>모름</code> 처리됩니다.</p>
+              <h3>3단계 반사신경 잠금 (1.5초 / 3.0초) + 자동 일시정지</h3>
+              <p><strong>≤1.5초</strong>만 1초 컷 통과가 열리고, <strong>1.5–3.0초</strong>는 느림·보류, <strong>&gt;3.0초</strong>는 자동 모름 처리됩니다. 화면을 이탈하거나 탭을 바꾸면 타이머가 자동 일시정지·리셋되어 억울한 오답을 막습니다.</p>
             </div>
           </div>
           <div class="principle-row">
             <span class="principle-num mono">03</span>
             <div>
-              <h3>다중 기출 맥락 변동성 (Contextual Variability)</h3>
-              <p>2017–2024 평가원 24회분에서 단어당 <strong>최대 4개의 서로 다른 기출 문장(총 3,704문장)</strong>을 추출했습니다. 복습할 때마다 예문이 자동 로테이션되어 단일 문장 단서 착시 없이 실전 독해로 전이됩니다.</p>
+              <h3>이미 아는 단어 1초 졸업 (<code>X</code>) & 기출 출제 필터</h3>
+              <p>이미 완벽히 아는 단어는 <code>X</code> 키 한 방으로 90일 졸업시키고, 설정에서 최근 8년 실제 출제된 1,477단어만 먼저 집중 공략할 수 있습니다.</p>
             </div>
           </div>
           <div class="principle-row">
             <span class="principle-num mono">04</span>
             <div>
-              <h3>자동 진화 복습 (Retrieval Variability)</h3>
-              <p>초기(<code>S &lt; 7일</code>)에는 순수 영→한 1초 컷에 집중하고, 장기 정착(<code>S ≥ 7일</code>)에 도달한 복습 단어는 자동으로 <strong>평가원 기출 문장 속 문맥 카드</strong>로 승격 출제되어 실전 해석력을 검증합니다.</p>
+              <h3>다중 기출 문맥 (3,704문장) + 자동 문맥 진화</h3>
+              <p>단어당 최대 4개의 서로 다른 평가원 기출 문장을 매 복습마다 로테이션하고, <code>S ≥ 7일</code> 장기 복습 시 자동으로 기출 문장 속 문맥 카드로 승격합니다.</p>
             </div>
           </div>
           <div class="principle-row">
             <span class="principle-num mono">05</span>
             <div>
-              <h3>형태 혼동어 499단어 대조 학습</h3>
-              <p><code>adapt/adopt</code>, <code>ensure/insure</code>, <code>require/acquire</code> 등 철자 유사 혼동 쌍을 자동 내장했습니다. 오답이나 지연이 발생한 직후에만 나란히 대조해 변별력을 각인시킵니다.</p>
+              <h3>어근 분해 · 동의어/반의어 패러프레이징 · 혼동어 대조</h3>
+              <p>접두사+어근 구조(382단어), 수능 동의어·반의어(194단어), 철자 혼동 쌍(499단어)을 내장해 하나의 단어를 외울 때 의미망 전체를 함께 강화합니다.</p>
             </div>
           </div>
           <div class="principle-row">
             <span class="principle-num mono">06</span>
             <div>
-              <h3>셔플 교차 학습 + 거머리 감지 + 정교화 메모</h3>
-              <p>세션마다 순서를 섞어 순서 암기를 차단하고, 오답 3회 이상인 단어는 <strong>거머리 주의</strong>로 표기해 1줄 개인 연상 메모로 정교화 부호화를 돕습니다.</p>
+              <h3>수능 핵심 숙어·연어 160팩 (Chunking) & 오디오 이중 부호화</h3>
+              <p>24회분 기출에서 빈도 조사한 160개 필수 청크(<code>account for</code>, <code>in terms of</code> 등)와 러닝·이동 중 귀로 인출하는 핸즈프리 오디오 모드를 제공합니다.</p>
+            </div>
+          </div>
+          <div class="principle-row">
+            <span class="principle-num mono">07</span>
+            <div>
+              <h3>지하철 완전 오프라인 PWA + 1클릭 동기화 코드</h3>
+              <p>Service Worker 캐시로 오프라인 지하철에서도 0.1초 만에 열리며, 설정의 1클릭 동기화 코드 복사/붙여넣기로 맥북과 휴대폰 기록을 손쉽게 옮길 수 있습니다.</p>
             </div>
           </div>
         </div>
@@ -514,7 +565,7 @@
     <div class="modal-backdrop"></div>
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3>FSRS 설정 및 백업</h3>
+        <h3>FSRS 설정 및 동기화 · 백업</h3>
         <button id="btnCloseModal" class="tool-btn">닫기</button>
       </div>
       <div class="modal-rows">
@@ -528,6 +579,16 @@
             <option value="0.9" selected>90% (표준 권장)</option>
             <option value="0.95">95% (시험 직전)</option>
           </select>
+        </div>
+        <div class="modal-row">
+          <div>
+            <strong>8년 기출 출제 단어만 우선 (1,477개)</strong>
+            <p>최근 24회분 미출제 523단어를 큐에서 뒤로 미룸</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="settingTestedOnly" />
+            <span class="slider"></span>
+          </label>
         </div>
         <div class="modal-row">
           <div>
@@ -571,11 +632,17 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button id="btnExportBackup" class="btn-line">학습 기록 JSON 백업</button>
-        <label class="btn-line file-btn">
-          백업 불러오기
-          <input type="file" id="inputImportBackup" accept=".json" hidden />
-        </label>
+        <div class="sync-row">
+          <button id="btnCopySyncCode" class="btn-solid">동기화 코드 복사</button>
+          <button id="btnPasteSyncCode" class="btn-line">코드 붙여넣기</button>
+        </div>
+        <div class="sync-row">
+          <button id="btnExportBackup" class="btn-line">JSON 파일 백업</button>
+          <label class="btn-line file-btn">
+            JSON 불러오기
+            <input type="file" id="inputImportBackup" accept=".json" hidden />
+          </label>
+        </div>
         <button id="btnResetProgress" class="btn-danger">전체 초기화</button>
       </div>
     </div>
@@ -583,8 +650,9 @@
 
   <div id="toast" class="toast" aria-live="polite"></div>
 
-  <script src="fsrs.js?v=3"></script>
-  <script src="vocab_data.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="fsrs.js?v=4"></script>
+  <script src="vocab_data.js?v=4"></script>
+  <script src="chunks_data.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
