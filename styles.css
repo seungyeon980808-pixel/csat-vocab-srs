@@ -846,6 +846,19 @@ body.dark .foot-reveal kbd {
   color: #fff;
 }
 
+.rate-cell.again.recommended {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(181, 52, 44, 0.25);
+}
+
+.rate-cell.again.recommended kbd {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #fff;
+}
+
 .rate-cell.hard.recommended {
   box-shadow: 0 4px 14px rgba(156, 99, 0, 0.16);
 }

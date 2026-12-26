@@ -138,14 +138,22 @@
 
   /**
    * Map reaction time (seconds) + user intent ('good'|'hard'|'again') to FSRS grade (1..4).
+   * 3-Zone Reflex Rule (when rtWeighted === true):
+   * - <= 1.5s: good -> Easy (<=1.2s) or Good (1.2~1.5s); hard -> Hard; again -> Again
+   * - 1.5s ~ 3.0s: 1-sec pass locked -> good/hard -> Hard (2); again -> Again (1)
+   * - > 3.0s: timeout -> forced Again (1)
    */
   function mapRtToGrade(intent, sec, rtWeighted = true) {
     if (intent === 'again') return 1;
+    if (!rtWeighted) {
+      if (intent === 'hard') return 2;
+      return 3;
+    }
+    if (sec > 3.0) return 1;            // >3.0s: auto-Again (timeout = unknown)
     if (intent === 'hard') return 2;
-    if (!rtWeighted) return 3;
-    if (sec <= 1.2) return 4; // Instant automaticity -> Easy
-    if (sec <= 2.2) return 3; // Solid recall -> Good
-    return 2;                 // >2.2s -> Auto-downgrade to Hard (prevent illusion of mastery)
+    if (sec > 1.5) return 2;            // 1.5~3.0s: 1-sec pass locked -> Hard
+    if (sec <= 1.2) return 4;           // <=1.2s: instant reflex -> Easy
+    return 3;                           // 1.2~1.5s: solid reflex -> Good
   }
 
   const api = {

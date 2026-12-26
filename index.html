@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#f2f4f2" />
   <link rel="manifest" href="manifest.json" />
   <title>VOCAB — FSRS 1초 컷 수능 영단어</title>
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div class="shell">
@@ -406,17 +406,17 @@
             </div>
             <div class="speed-rows">
               <div class="speed-row">
-                <span>≤1.2초 (초고속 Easy)</span>
+                <span>≤1.5초 (1초 컷 통과)</span>
                 <div class="mini-track"><div id="speedFastFill" class="mini-fill good" style="width:0%"></div></div>
                 <span id="speedFastPct" class="mono">0%</span>
               </div>
               <div class="speed-row">
-                <span>1.2–2.2초 (적정 Good)</span>
+                <span>1.5–3.0초 (느림·보류)</span>
                 <div class="mini-track"><div id="speedWarnFill" class="mini-fill hard" style="width:0%"></div></div>
                 <span id="speedWarnPct" class="mono">0%</span>
               </div>
               <div class="speed-row">
-                <span>&gt;2.2초 (미달 Hard)</span>
+                <span>&gt;3.0초 (시간초과 모름)</span>
                 <div class="mini-track"><div id="speedSlowFill" class="mini-fill again" style="width:0%"></div></div>
                 <span id="speedSlowPct" class="mono">0%</span>
               </div>
@@ -472,8 +472,8 @@
           <div class="principle-row">
             <span class="principle-num mono">02</span>
             <div>
-              <h3>반응속도(RT) 연동 & 정직한 버튼 잠금</h3>
-              <p><strong>1.2초 이내</strong>는 초고속 자동화(<code>Easy</code>), <strong>1.2–2.2초</strong>는 적정 통과(<code>Good</code>)로 처리됩니다. <strong>2.2초를 초과</strong>하면 1초 컷 버튼이 자동으로 잠겨 자기기만을 원천 차단합니다.</p>
+              <h3>반응속도(RT) 3단계 잠금 규칙</h3>
+              <p><strong>1.5초 이내</strong>만 ‘1초 컷’ 통과가 열리고(≤1.2초 <code>Easy</code>, 1.2–1.5초 <code>Good</code>), <strong>1.5–3.0초</strong>는 ‘1초 컷’이 잠겨 <code>느림·보류</code> 또는 <code>모름</code>만 선택됩니다. <strong>3.0초를 초과</strong>하면 시험장 기준 미달로 자동 <code>모름</code> 처리됩니다.</p>
             </div>
           </div>
           <div class="principle-row">
@@ -531,8 +531,8 @@
         </div>
         <div class="modal-row">
           <div>
-            <strong>반응속도 자동 가중 & 2.2초 컷 잠금</strong>
-            <p>≤1.2초 Easy · 1.2–2.2초 Good · &gt;2.2초 1초컷 잠금</p>
+            <strong>반응속도 3단계 잠금 (1.5초 / 3.0초)</strong>
+            <p>≤1.5초 통과 · 1.5–3.0초 보류 · &gt;3.0초 자동 모름</p>
           </div>
           <label class="switch">
             <input type="checkbox" id="settingRtWeighted" checked />
@@ -583,8 +583,8 @@
 
   <div id="toast" class="toast" aria-live="polite"></div>
 
-  <script src="fsrs.js?v=2"></script>
-  <script src="vocab_data.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="fsrs.js?v=3"></script>
+  <script src="vocab_data.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

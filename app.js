@@ -356,13 +356,13 @@
       const sec = (performance.now() - cardStartMs) / 1000;
       timerEl.textContent = `${sec.toFixed(1)}s`;
       fillEl.style.width = `${Math.min(100, (sec / 3.0) * 100)}%`;
-      const cls = sec <= 1.2 ? 'fast' : sec <= 2.2 ? 'warn' : 'slow';
+      const cls = sec <= 1.5 ? 'fast' : sec <= 3.0 ? 'warn' : 'slow';
       timerEl.className = `timer mono ${cls}`;
       fillEl.className = `pulse-fill ${cls}`;
       statusEl.className = `reflex-status ${cls}`;
-      if (sec <= 1.2) statusEl.textContent = '1초 컷 구간 · 바로 뜻 떠올리기';
-      else if (sec <= 2.2) statusEl.textContent = '적정 구간 · 곧 2.2초 마감';
-      else statusEl.textContent = '2.2초 초과 · 자동화 미달 구간';
+      if (sec <= 1.5) statusEl.textContent = '1.5초 이내 · 1초 컷 통과 구간';
+      else if (sec <= 3.0) statusEl.textContent = '1.5초 초과 · 느림 구간 (3초 넘기면 모름 처리)';
+      else statusEl.textContent = '3.0초 초과 · 모름 확정 구간';
       if (!revealed) rafId = requestAnimationFrame(tick);
     }
     rafId = requestAnimationFrame(tick);
@@ -490,8 +490,8 @@
     $('leechPill').classList.toggle('hidden', !isLeech(rec));
     $('inputCardMemo').value = rec.memo || '';
 
-    // Show confusable contrastive pairs when slow (>2.2s), leech, prior lapse, or quiz wrong
-    const showConf = isLeech(rec) || rec.lapses > 0 || sec > 2.2 || forcedGrade === 1;
+    // Show confusable contrastive pairs when slow (>1.5s), leech, prior lapse, or quiz wrong
+    const showConf = isLeech(rec) || rec.lapses > 0 || sec > 1.5 || forcedGrade === 1;
     renderConfusables(currentCard, showConf);
 
     if (!currentIsContext || isQuiz) {
@@ -524,12 +524,13 @@
       return;
     }
 
-    // Context-aware, honest RT rating buttons!
-    // - <=1.2s: 모름 / 헷갈림 / 1초 컷 (초고속)
-    // - 1.2~2.2s: 모름 / 애매함 / 통과 (Good)
-    // - >2.2s (when rtWeighted ON): 모름 / 느림 (내일 복습) / [1초 컷 비활성: 시간 초과]
+    // 3-Zone Honest Reflex Button Logic:
+    // Zone 1 (<=1.5s): 모름 / 헷갈림 / 1초 컷 (All 3 open; Space -> 1초 컷)
+    // Zone 2 (1.5~3.0s): 모름 / 느림·보류 / [1초 컷 잠김] (Space -> 느림·보류)
+    // Zone 3 (>3.0s): 모름 (시간 초과) / [보류 잠김] / [1초 컷 잠김] (Space -> 모름)
     const rtStrict = state.settings.rtWeighted;
-    const isOverTime = rtStrict && sec > 2.2;
+    const isSlowZone = rtStrict && sec > 1.5 && sec <= 3.0;
+    const isTimeoutZone = rtStrict && sec > 3.0;
     const predGoodGrade = FSRS.mapRtToGrade('good', sec, rtStrict);
     const prevHard = FSRS.review(rec, 2, now, ret);
     const prevGood = FSRS.review(rec, predGoodGrade, now, ret);
@@ -538,48 +539,50 @@
     const btnHard = document.querySelector('.rate-cell.hard');
     const btnAgain = document.querySelector('.rate-cell.again');
 
-    $('lblAgainTitle').textContent = '모름';
+    btnAgain.disabled = false;
     $('lblAgain').textContent = '3카드 뒤 재출제';
-    $('lblHard').textContent = `${prevHard.interval}일 뒤`;
 
-    if (sec <= 1.2) {
+    if (!rtStrict || sec <= 1.5) {
+      $('lblAgainTitle').textContent = '모름';
       $('lblHardTitle').textContent = '헷갈림';
-      $('lblGoodTitle').textContent = '1초 컷';
-      $('lblGood').textContent = `${prevGood.interval}일 뒤 (Easy)`;
+      $('lblHard').textContent = `${prevHard.interval}일 뒤`;
+      $('lblGoodTitle').textContent = sec <= 1.2 ? '1초 컷 (초고속)' : '1초 컷';
+      $('lblGood').textContent = `${prevGood.interval}일 뒤`;
+      btnHard.disabled = false;
       btnGood.disabled = false;
-    } else if (sec <= 2.2 || !rtStrict) {
-      $('lblHardTitle').textContent = '애매함';
-      $('lblGoodTitle').textContent = rtStrict ? '통과' : '1초 컷';
-      $('lblGood').textContent = `${prevGood.interval}일 뒤 (Good)`;
-      btnGood.disabled = false;
-    } else {
-      // > 2.2s with rtWeighted ON: lock out '1초 컷' honestly!
+    } else if (isSlowZone) {
+      $('lblAgainTitle').textContent = '모름';
       $('lblHardTitle').textContent = '느림 · 보류';
+      $('lblHard').textContent = `${prevHard.interval}일 뒤`;
       $('lblGoodTitle').textContent = '1초 컷 잠김';
-      $('lblGood').textContent = '2.2초 초과';
+      $('lblGood').textContent = '1.5초 초과';
+      btnHard.disabled = false;
+      btnGood.disabled = true;
+    } else {
+      // > 3.0s: timeout -> forced Again (모름)
+      $('lblAgainTitle').textContent = '모름 (시간 초과)';
+      $('lblHardTitle').textContent = '보류 잠김';
+      $('lblHard').textContent = '3.0초 초과';
+      $('lblGoodTitle').textContent = '1초 컷 잠김';
+      $('lblGood').textContent = '3.0초 초과';
+      btnHard.disabled = true;
       btnGood.disabled = true;
     }
 
     document.querySelectorAll('.rate-cell').forEach(b => b.classList.remove('recommended'));
-    if (sec <= 1.2) {
+    if (!rtStrict || sec <= 1.5) {
       fb.className = 'reflex-status fast';
-      fb.textContent = `${sec.toFixed(1)}s · 초고속 반사신경 통과 (틀렸으면 모름·헷갈림 선택)`;
+      fb.textContent = sec <= 1.2
+        ? `${sec.toFixed(1)}s · 초고속 반사신경 (정답이면 Space, 틀렸으면 ⌥/⌘)`
+        : `${sec.toFixed(1)}s · 1초 컷 통과 (정답이면 Space, 틀렸으면 ⌥/⌘)`;
       btnGood.classList.add('recommended');
-    } else if (sec <= 2.2) {
+    } else if (isSlowZone) {
       fb.className = 'reflex-status warn';
-      fb.textContent = `${sec.toFixed(1)}s · 적정 반사신경 (FSRS Good)`;
-      btnGood.classList.add('recommended');
-    } else if (sec <= 3.5) {
-      fb.className = 'reflex-status warn';
-      fb.textContent = isOverTime
-        ? `${sec.toFixed(1)}s · 2.2초 초과 (1초 컷 잠김 · Space로 '느림' 기록)`
-        : `${sec.toFixed(1)}s · 자동화 부족 (애매 권장)`;
+      fb.textContent = `${sec.toFixed(1)}s · 1.5초 초과 — 1초 컷 잠김 (Space → 느림·보류)`;
       btnHard.classList.add('recommended');
     } else {
       fb.className = 'reflex-status slow';
-      fb.textContent = isOverTime
-        ? `${sec.toFixed(1)}s · 시간 초과 (1초 컷 잠김 · 모름/느림 선택)`
-        : `${sec.toFixed(1)}s · 3.5초 초과 (모름 권장)`;
+      fb.textContent = `${sec.toFixed(1)}s · 3.0초 초과 — 자동 '모름' 처리 (Space / ⌥)`;
       btnAgain.classList.add('recommended');
     }
   }
@@ -724,8 +727,10 @@
     const effectiveBucket = grade === 1 ? 'again' : grade === 2 ? 'hard' : 'good';
     const ratingTag = grade === 4 ? 'easy' : effectiveBucket;
 
-    if (intent === 'good' && grade === 2 && !state.settings.quizMode) {
-      toast(`${sec.toFixed(1)}s 초과 — 자동화 미달로 FSRS Hard 기록`);
+    if (intent === 'good' && grade === 1 && !state.settings.quizMode) {
+      toast(`${sec.toFixed(1)}s — 3초 초과로 '모름' 처리`);
+    } else if (intent === 'good' && grade === 2 && !state.settings.quizMode) {
+      toast(`${sec.toFixed(1)}s — 1.5초 초과로 '느림·보류' 처리`);
     }
 
     undoSnapshot = {
@@ -781,8 +786,8 @@
     state.stats.totalTimeMs += cappedMs;
     state.stats.timedCount += 1;
     state.stats.counts[effectiveBucket] = (state.stats.counts[effectiveBucket] || 0) + 1;
-    if (sec <= 1.2) state.stats.speedBuckets.fast += 1;
-    else if (sec <= 2.2) state.stats.speedBuckets.warn += 1;
+    if (sec <= 1.5) state.stats.speedBuckets.fast += 1;
+    else if (sec <= 3.0) state.stats.speedBuckets.warn += 1;
     else state.stats.speedBuckets.slow += 1;
 
     state.history.unshift({
