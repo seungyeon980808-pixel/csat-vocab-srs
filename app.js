@@ -18,7 +18,6 @@
   const ORDER_CHUNKS = [...CHUNK_WORDS].sort((a, b) => b.examCount - a.examCount || b.totalCount - a.totalCount || a.id - b.id);
   const TOTAL_WM_CSAT_TOKENS = WM_WORDS.reduce((s, w) => s + (w.totalCount || 0), 0) || 1;
 
-  // Register offline Service Worker for subway PWA support
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
@@ -47,8 +46,8 @@
     return {
       cards: {},
       settings: {
-        mode: 'smart', // 'smart' | 'deck-freq' | 'chunks' | 'deck-day' | 'due-all' | 'weak-all'
-        order: 'freq', // 'freq' | 'day' | 'chunks'
+        mode: 'smart',
+        order: 'freq',
         deckIdx: 0,
         stage: 1,
         quizMode: false,
@@ -120,9 +119,7 @@
   }
 
   let state = loadState();
-  function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }
+  function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
   let queue = [];
   let currentCard = null;
@@ -139,7 +136,6 @@
   let undoSnapshot = null;
   let soloModifier = null;
 
-  // Hands-free audio mode state
   let audioRunning = false;
   let audioIndex = 0;
   let audioTimeout = null;
@@ -151,7 +147,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
   function getActiveWordPool() {
@@ -192,22 +188,9 @@
       };
     }
     return {
-      s: 0,
-      d: FSRS.initDifficulty(3),
-      interval: 0,
-      due: 0,
-      lastReview: 0,
-      reps: 0,
-      lapses: 0,
-      hardCount: 0,
-      goodCount: 0,
-      graduated: false,
-      stage2Done: false,
-      lastTimeMs: null,
-      totalTimeMs: 0,
-      attempts: 0,
-      exIdx: 0,
-      memo: '',
+      s: 0, d: FSRS.initDifficulty(3), interval: 0, due: 0, lastReview: 0,
+      reps: 0, lapses: 0, hardCount: 0, goodCount: 0, graduated: false,
+      stage2Done: false, lastTimeMs: null, totalTimeMs: 0, attempts: 0, exIdx: 0, memo: '',
     };
   }
 
@@ -256,12 +239,8 @@
       const rec = state.cards[w.id];
       if (!rec) continue;
       const tc = w.totalCount || 0;
-      if (isLongTermMastered(rec)) {
-        masteredTok += tc;
-        learnTok += tc;
-      } else if (isShortTermLearning(rec)) {
-        learnTok += tc;
-      }
+      if (isLongTermMastered(rec)) { masteredTok += tc; learnTok += tc; }
+      else if (isShortTermLearning(rec)) { learnTok += tc; }
     }
     return {
       masterPct: (masteredTok / TOTAL_WM_CSAT_TOKENS) * 100,
@@ -269,7 +248,6 @@
     };
   }
 
-  // Build map of dayOffset -> dueCount for FSRS Load Balancing
   function buildDueLoadMap() {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
@@ -278,9 +256,7 @@
     for (const rec of Object.values(state.cards)) {
       if (!rec || !rec.due || rec.due <= t0) continue;
       const offset = Math.floor((rec.due - t0) / ONE_DAY_MS);
-      if (offset >= 1 && offset <= 120) {
-        map[offset] = (map[offset] || 0) + 1;
-      }
+      if (offset >= 1 && offset <= 120) map[offset] = (map[offset] || 0) + 1;
     }
     return map;
   }
@@ -297,25 +273,15 @@
       const words = getDeckWords(i, order);
       const opt = document.createElement('option');
       opt.value = i;
-      if (order === 'chunks') {
-        const hi = words[0]?.examCount ?? 0;
-        const lo = words[words.length - 1]?.examCount ?? 0;
-        opt.textContent = `숙어 ${String(i + 1).padStart(2, '0')} (${hi}–${lo}회) · ${ds.pct}%`;
-      } else if (order === 'freq') {
-        const hi = words[0]?.examCount ?? 0;
-        const lo = words[words.length - 1]?.examCount ?? 0;
-        opt.textContent = `세트 ${String(i + 1).padStart(2, '0')} (${hi}–${lo}회) · ${ds.pct}%`;
-      } else {
-        opt.textContent = `DAY ${String(i + 1).padStart(2, '0')} · ${ds.pct}%`;
-      }
+      if (order === 'chunks') opt.textContent = `숙어 ${String(i + 1).padStart(2, '0')} · ${ds.pct}%`;
+      else if (order === 'freq') opt.textContent = `세트 ${String(i + 1).padStart(2, '0')} (${words[0]?.examCount ?? 0}–${words[words.length - 1]?.examCount ?? 0}회) · ${ds.pct}%`;
+      else opt.textContent = `DAY ${String(i + 1).padStart(2, '0')} · ${ds.pct}%`;
       if (i === state.settings.deckIdx) opt.selected = true;
       sel.appendChild(opt);
     }
   }
 
-  function maybeShuffle(list) {
-    return state.settings.shuffle ? shuffle(list) : list;
-  }
+  function maybeShuffle(list) { return state.settings.shuffle ? shuffle(list) : list; }
 
   function sortDueByUrgency(list, now) {
     return [...list].sort((a, b) => {
@@ -401,11 +367,9 @@
     return `${parts[0]}<span class="meaning-sub">${parts.slice(1).join(' · ')}</span>`;
   }
 
-  // Timer with Auto-Pause on tab/screen hide & manual pause
   function startPulseTimer() {
     stopPulseTimer();
     timerPaused = false;
-    updatePausePill();
     cardStartMs = performance.now();
     lockedElapsedMs = 0;
     const timerEl = $('reflexTimer');
@@ -421,26 +385,20 @@
       timerEl.className = `timer mono ${cls}`;
       fillEl.className = `pulse-fill ${cls}`;
       statusEl.className = `reflex-status ${cls}`;
-      if (sec <= 1.5) statusEl.textContent = '1.5초 이내 · 1초 컷 통과 구간';
-      else if (sec <= 3.0) statusEl.textContent = '1.5초 초과 · 느림 구간 (3초 넘기면 모름)';
-      else statusEl.textContent = '3.0초 초과 · 모름 확정 구간';
+      statusEl.textContent = sec <= 1.5 ? '반사신경' : sec <= 3.0 ? '느림' : '시간 초과';
       rafId = requestAnimationFrame(tick);
     }
     rafId = requestAnimationFrame(tick);
   }
 
   function stopPulseTimer() {
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
   }
 
-  function pauseTimer(reason = '일시정지됨 · 탭하여 0.0s부터 재개') {
+  function pauseTimer(reason = '일시정지 · 탭하여 재개') {
     if (revealed || state.settings.audioMode || !currentCard || timerPaused) return;
     timerPaused = true;
     stopPulseTimer();
-    updatePausePill();
     $('reflexFeedback').className = 'reflex-status warn';
     $('reflexFeedback').textContent = reason;
     $('reflexTimer').textContent = '0.0s';
@@ -452,19 +410,8 @@
     startPulseTimer();
   }
 
-  function updatePausePill() {
-    const btn = $('btnPauseTimer');
-    btn.textContent = timerPaused ? '재개' : '일시정지';
-    btn.classList.toggle('paused', timerPaused);
-    btn.classList.toggle('hidden', revealed || state.settings.audioMode);
-  }
-
-  // Hands-free Dual Coding Audio Loop (English -> silent recall gap -> Korean TTS -> next)
   function speakText(text, lang, rate = 0.94, onEnd = null) {
-    if (!('speechSynthesis' in window)) {
-      if (onEnd) setTimeout(onEnd, 800);
-      return;
-    }
+    if (!('speechSynthesis' in window)) { if (onEnd) setTimeout(onEnd, 800); return; }
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
@@ -474,7 +421,7 @@
       const finish = () => { if (!done) { done = true; onEnd(); } };
       u.onend = finish;
       u.onerror = finish;
-      setTimeout(finish, 4500); // Safety fallback for iOS Safari speech quirks
+      setTimeout(finish, 4500);
     }
     window.speechSynthesis.speak(u);
   }
@@ -494,15 +441,15 @@
     $('audioWord').textContent = item.word;
     $('audioMeaningPreview').classList.add('hidden');
     $('audioMeaningPreview').textContent = item.meaning;
-    $('audioPhase').textContent = `(${(audioIndex % queue.length) + 1}/${queue.length}) 영어 발음 재생 중...`;
+    $('audioPhase').textContent = `${(audioIndex % queue.length) + 1} / ${queue.length} · 영어 재생`;
 
     speakText(item.word, 'en-US', 0.9, () => {
       if (!audioRunning) return;
-      $('audioPhase').textContent = `${(gapMs / 1000).toFixed(1)}초 정적 — 머릿속으로 뜻을 떠올리세요`;
+      $('audioPhase').textContent = `${(gapMs / 1000).toFixed(1)}초 인출 중...`;
       audioTimeout = setTimeout(() => {
         if (!audioRunning) return;
         $('audioMeaningPreview').classList.remove('hidden');
-        $('audioPhase').textContent = '한국어 뜻 확인 중...';
+        $('audioPhase').textContent = '뜻 확인';
         const koClean = item.meaning.replace(/\[[^\]]*\]|\([^)]*\)/g, '').split(';')[0].trim();
         speakText(koClean, 'ko-KR', 1.0, () => {
           if (!audioRunning) return;
@@ -519,21 +466,18 @@
   function renderCurrentExample() {
     if (!currentCard) return;
     const exs = getExamples(currentCard);
-    if (exs.length === 0) {
-      $('cardExampleBox').classList.add('hidden');
-      return;
-    }
+    if (exs.length === 0) { $('cardExampleBox').classList.add('hidden'); return; }
     const idx = currentExIdx % exs.length;
     const html = highlightWordInSentence(exs[idx], currentCard.word);
 
     if (currentIsContext) {
       $('stage2Sentence').innerHTML = html;
       $('btnCycleExTop').classList.toggle('hidden', exs.length <= 1);
-      $('stage2Cap').textContent = `기출 문맥 전이 (${idx + 1}/${exs.length}) — 밑줄 어휘 해석`;
+      $('stage2Cap').textContent = `기출 문맥 ${idx + 1}/${exs.length}`;
     } else {
       $('cardExampleBox').classList.remove('hidden');
       $('cardExample').innerHTML = html;
-      $('exampleCounter').textContent = `기출 예문 ${idx + 1}/${exs.length}`;
+      $('exampleCounter').textContent = `기출 ${idx + 1}/${exs.length}`;
       $('btnCycleEx').classList.toggle('hidden', exs.length <= 1);
     }
   }
@@ -556,28 +500,19 @@
     if (Array.isArray(card.confusables)) {
       for (const cf of card.confusables) {
         const found = pool.find(w => w.word.toLowerCase() === cf.w.toLowerCase());
-        if (found && !used.has(found.id) && distractors.length < 1) {
-          used.add(found.id);
-          distractors.push(found);
-        }
+        if (found && !used.has(found.id) && distractors.length < 1) { used.add(found.id); distractors.push(found); }
       }
     }
     while (distractors.length < 3 && used.size < pool.length) {
       const cand = pool[Math.floor(Math.random() * pool.length)];
-      if (!used.has(cand.id) && cand.meaning !== card.meaning) {
-        used.add(cand.id);
-        distractors.push(cand);
-      }
+      if (!used.has(cand.id) && cand.meaning !== card.meaning) { used.add(cand.id); distractors.push(cand); }
     }
     shuffle([card, ...distractors]).forEach((ch, idx) => {
       const btn = document.createElement('button');
       btn.className = 'quiz-opt';
       btn.dataset.correct = ch.id === card.id ? '1' : '0';
       btn.innerHTML = `<span class="opt-key">${idx + 1}</span><span>${ch.meaning}</span>`;
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        handleQuizChoice(btn, ch.id === card.id);
-      });
+      btn.addEventListener('click', e => { e.stopPropagation(); handleQuizChoice(btn, ch.id === card.id); });
       grid.appendChild(btn);
     });
   }
@@ -588,7 +523,6 @@
     revealed = true;
     revealTimestampMs = performance.now();
     stopPulseTimer();
-    updatePausePill();
     lockedElapsedMs = Math.max(100, performance.now() - cardStartMs);
     const sec = lockedElapsedMs / 1000;
 
@@ -609,17 +543,13 @@
     const isStruggling = isLeech(rec) || rec.lapses > 0 || sec > 1.5 || forcedGrade === 1;
     let anyShown = false;
 
-    // 1. Morphology (shown when struggling or leech)
     const morphRow = $('morphRow');
     if (card.morph && isStruggling) {
       morphRow.classList.remove('hidden');
       $('morphText').textContent = card.morph;
       anyShown = true;
-    } else {
-      morphRow.classList.add('hidden');
-    }
+    } else morphRow.classList.add('hidden');
 
-    // 2. CSAT Paraphrasing Synonyms / Antonyms (always helpful compact 1-line)
     const synRow = $('synAntRow');
     const parts = [];
     if (card.syns && card.syns.length) parts.push(`≈ <b>${card.syns.join(' · ')}</b>`);
@@ -628,19 +558,14 @@
       synRow.classList.remove('hidden');
       $('synAntText').innerHTML = parts.join(' &nbsp;|&nbsp; ');
       anyShown = true;
-    } else {
-      synRow.classList.add('hidden');
-    }
+    } else synRow.classList.add('hidden');
 
-    // 3. Confusable Pairs (shown when struggling / error / leech)
     const confBox = $('confusableBox');
     if (card.confusables && card.confusables.length && isStruggling) {
       confBox.classList.remove('hidden');
       $('confusableList').innerHTML = card.confusables.map(c => `<b>${c.w}</b> ${c.m}`).join(' &nbsp;·&nbsp; ');
       anyShown = true;
-    } else {
-      confBox.classList.add('hidden');
-    }
+    } else confBox.classList.add('hidden');
 
     $('aidStack').classList.toggle('hidden', !anyShown);
   }
@@ -648,7 +573,6 @@
   function showRevealedDetails(sec, forcedGrade = null, isQuiz = false) {
     $('answerBox').classList.remove('hidden');
     $('wordBlock').classList.remove('hidden');
-    updatePausePill();
 
     $('cardPron').textContent = currentCard.pron;
     $('cardPron').classList.toggle('hidden', !state.settings.showPron);
@@ -658,32 +582,34 @@
     const now = Date.now();
     const ret = state.settings.desiredRetention;
     $('leechPill').classList.toggle('hidden', !isLeech(rec));
+
+    // On-demand memo: visible automatically if already has a memo, otherwise hidden behind '+ 메모'
     $('inputCardMemo').value = rec.memo || '';
+    $('memoWrap').classList.toggle('hidden', !rec.memo);
+    $('btnToggleMemo').textContent = rec.memo ? '메모 편집' : '+ 메모';
 
     renderCognitiveAids(currentCard, rec, sec, forcedGrade);
 
-    if (!currentIsContext || isQuiz) {
-      renderCurrentExample();
-    } else {
-      $('cardExampleBox').classList.add('hidden');
-    }
+    if (!currentIsContext || isQuiz) renderCurrentExample();
+    else $('cardExampleBox').classList.add('hidden');
 
     const rNow = FSRS.currentRetrievability(rec, now);
     $('cardSrsMeta').textContent = rec.s > 0
-      ? `FSRS · R ${Math.round((rNow ?? 1) * 100)}% · 안정성 S ${rec.s.toFixed(1)}일 · 난이도 D ${rec.d.toFixed(1)}/10 · 오답 ${rec.lapses}`
-      : `신규 · 목표 기억률 ${Math.round(ret * 100)}%`;
+      ? `R ${Math.round((rNow ?? 1) * 100)}% · S ${rec.s.toFixed(1)}d · D ${rec.d.toFixed(1)}`
+      : `신규`;
 
     const fb = $('reflexFeedback');
     if (isQuiz) {
-      if (forcedGrade === 4) { fb.className = 'reflex-status fast'; fb.textContent = `${sec.toFixed(1)}s · 초고속 정답 (FSRS Easy)`; }
-      else if (forcedGrade === 3) { fb.className = 'reflex-status fast'; fb.textContent = `${sec.toFixed(1)}s · 정답 (FSRS Good)`; }
-      else if (forcedGrade === 2) { fb.className = 'reflex-status warn'; fb.textContent = `${sec.toFixed(1)}s · 정답이지만 느림 (FSRS Hard)`; }
-      else { fb.className = 'reflex-status slow'; fb.textContent = `${sec.toFixed(1)}s · 오답 (FSRS Again · 재출제)`; }
+      if (forcedGrade === 4 || forcedGrade === 3) { fb.className = 'reflex-status fast'; fb.textContent = '정답'; }
+      else if (forcedGrade === 2) { fb.className = 'reflex-status warn'; fb.textContent = '정답 · 느림'; }
+      else { fb.className = 'reflex-status slow'; fb.textContent = '오답 · 재출제'; }
       return;
     }
 
+    // HIDE impossible buttons completely (Zero grayed-out/dashed locked buttons!)
     const rtStrict = state.settings.rtWeighted;
     const isSlowZone = rtStrict && sec > 1.5 && sec <= 3.0;
+    const isTimeoutZone = rtStrict && sec > 3.0;
     const predGoodGrade = FSRS.mapRtToGrade('good', sec, rtStrict);
     const prevHard = FSRS.review(rec, 2, now, ret);
     const prevGood = FSRS.review(rec, predGoodGrade, now, ret);
@@ -692,50 +618,50 @@
     const btnHard = document.querySelector('.rate-cell.hard');
     const btnAgain = document.querySelector('.rate-cell.again');
 
-    btnAgain.disabled = false;
-    $('lblAgain').textContent = '3카드 뒤 재출제';
+    document.querySelectorAll('.rate-cell').forEach(b => b.classList.remove('recommended'));
 
     if (!rtStrict || sec <= 1.5) {
+      // 3 equal buttons: 모름 · 헷갈림 · 1초 컷
+      btnAgain.classList.remove('hidden');
+      btnHard.classList.remove('hidden');
+      btnGood.classList.remove('hidden');
       $('lblAgainTitle').textContent = '모름';
+      $('lblAgain').textContent = '다시 보기';
+      $('kbdAgain').textContent = '⌥';
       $('lblHardTitle').textContent = '헷갈림';
       $('lblHard').textContent = `${prevHard.interval}일 뒤`;
-      $('lblGoodTitle').textContent = sec <= 1.2 ? '1초 컷 (초고속)' : '1초 컷';
+      $('kbdHard').textContent = '⌘';
+      $('lblGoodTitle').textContent = '1초 컷';
       $('lblGood').textContent = `${prevGood.interval}일 뒤`;
-      btnHard.disabled = false;
-      btnGood.disabled = false;
+      $('kbdGood').textContent = 'Space';
+      btnGood.classList.add('recommended');
+      fb.className = 'reflex-status fast';
+      fb.textContent = sec <= 1.2 ? '초고속 반사신경' : '1초 컷 통과';
     } else if (isSlowZone) {
+      // 2 wide buttons: 모름 · 느림 (1초 컷 완전히 숨김!)
+      btnAgain.classList.remove('hidden');
+      btnHard.classList.remove('hidden');
+      btnGood.classList.add('hidden');
       $('lblAgainTitle').textContent = '모름';
+      $('lblAgain').textContent = '다시 보기';
+      $('kbdAgain').textContent = '⌥';
       $('lblHardTitle').textContent = '느림 · 보류';
       $('lblHard').textContent = `${prevHard.interval}일 뒤`;
-      $('lblGoodTitle').textContent = '1초 컷 잠김';
-      $('lblGood').textContent = '1.5초 초과';
-      btnHard.disabled = false;
-      btnGood.disabled = true;
-    } else {
-      $('lblAgainTitle').textContent = '모름 (시간 초과)';
-      $('lblHardTitle').textContent = '보류 잠김';
-      $('lblHard').textContent = '3.0초 초과';
-      $('lblGoodTitle').textContent = '1초 컷 잠김';
-      $('lblGood').textContent = '3.0초 초과';
-      btnHard.disabled = true;
-      btnGood.disabled = true;
-    }
-
-    document.querySelectorAll('.rate-cell').forEach(b => b.classList.remove('recommended'));
-    if (!rtStrict || sec <= 1.5) {
-      fb.className = 'reflex-status fast';
-      fb.textContent = sec <= 1.2
-        ? `${sec.toFixed(1)}s · 초고속 반사신경 (정답 Space · 틀렸으면 ⌥/⌘)`
-        : `${sec.toFixed(1)}s · 1초 컷 통과 (정답 Space · 틀렸으면 ⌥/⌘)`;
-      btnGood.classList.add('recommended');
-    } else if (isSlowZone) {
-      fb.className = 'reflex-status warn';
-      fb.textContent = `${sec.toFixed(1)}s · 1.5초 초과 — 1초 컷 잠김 (Space → 느림·보류)`;
+      $('kbdHard').textContent = 'Space';
       btnHard.classList.add('recommended');
+      fb.className = 'reflex-status warn';
+      fb.textContent = '1.5초 초과';
     } else {
-      fb.className = 'reflex-status slow';
-      fb.textContent = `${sec.toFixed(1)}s · 3.0초 초과 — 자동 '모름' 처리 (Space / ⌥)`;
+      // 1 full-width button: 모름 · 다음으로 (보류·1초 컷 모두 완전히 숨김!)
+      btnAgain.classList.remove('hidden');
+      btnHard.classList.add('hidden');
+      btnGood.classList.add('hidden');
+      $('lblAgainTitle').textContent = '모름 · 다시 보기';
+      $('lblAgain').textContent = '3.0초 초과';
+      $('kbdAgain').textContent = 'Space';
       btnAgain.classList.add('recommended');
+      fb.className = 'reflex-status slow';
+      fb.textContent = '3.0초 초과';
     }
   }
 
@@ -751,10 +677,10 @@
       $('sessionComplete').classList.remove('hidden');
       const mode = state.settings.mode;
       if (mode === 'due-all') {
-        $('completeTitle').textContent = '오늘 FSRS 복습 대기 항목이 없습니다';
+        $('completeTitle').textContent = '복습 대기 항목이 없습니다';
         $('completeDesc').textContent = '오늘의 최적 세션이나 숙어·연어 팩에서 새 항목을 학습해 보세요.';
       } else if (mode === 'weak-all') {
-        $('completeTitle').textContent = '취약 · 거머리 복습을 마쳤습니다';
+        $('completeTitle').textContent = '취약 단어 복습을 마쳤습니다';
         $('completeDesc').textContent = '오답과 고난도(D) 항목을 모두 점검했습니다.';
       } else {
         $('completeTitle').textContent = '이번 세션을 마쳤습니다';
@@ -766,7 +692,6 @@
     $('sessionComplete').classList.add('hidden');
     $('flashcard').classList.remove('hidden');
 
-    // Audio mode toggle
     if (state.settings.audioMode) {
       $('audioPanel').classList.remove('hidden');
       $('wordBlock').classList.add('hidden');
@@ -777,10 +702,9 @@
       $('btnGraduate').classList.add('hidden');
       const item = queue[audioIndex % queue.length];
       $('audioWord').textContent = item.word;
-      $('cardQueueInfo').textContent = `오디오 ${queue.length}항목`;
-      $('cardCsatBadge').textContent = item.examCount > 0 ? `수능 ${item.examCount}/24회` : `DAY ${item.day}`;
+      $('cardQueueInfo').textContent = `${queue.length}항목`;
+      $('cardCsatBadge').textContent = item.examCount > 0 ? `수능 ${item.examCount}회` : `DAY ${item.day}`;
       $('cardStateBadge').className = 'state-tag hidden';
-      $('cardDsrBadge').classList.add('hidden');
       return;
     }
 
@@ -805,28 +729,18 @@
     $('cardQueueInfo').textContent = `${queue.length} 남음`;
     const csat = $('cardCsatBadge');
     if (currentCard.examCount > 0) {
-      csat.textContent = currentCard.isChunk ? `숙어 · 수능 ${currentCard.examCount}/24회` : `수능 ${currentCard.examCount}/24회`;
+      csat.textContent = currentCard.isChunk ? `숙어 · ${currentCard.examCount}회` : `수능 ${currentCard.examCount}회`;
       csat.className = currentCard.examCount >= 10 ? 'csat-tag hot' : 'csat-tag';
     } else {
-      csat.textContent = currentCard.isChunk ? '필수 숙어·연어' : `DAY ${currentCard.day}`;
+      csat.textContent = currentCard.isChunk ? '필수 숙어' : `DAY ${currentCard.day}`;
       csat.className = 'csat-tag';
     }
 
     const stTag = $('cardStateBadge');
-    if (isLeech(rec)) { stTag.textContent = `거머리 ${rec.lapses}`; stTag.className = 'state-tag leech'; }
-    else if (autoEvolved) { stTag.textContent = '장기 문맥 진화'; stTag.className = 'state-tag evolved'; }
-    else if (rec.due > 0 && rec.due <= now) { stTag.textContent = 'FSRS 복습'; stTag.className = 'state-tag due'; }
-    else if (rec.attempts === 0) { stTag.textContent = '신규'; stTag.className = 'state-tag'; }
+    if (isLeech(rec)) { stTag.textContent = '반복 오답'; stTag.className = 'state-tag leech'; }
+    else if (autoEvolved) { stTag.textContent = '문맥 진화'; stTag.className = 'state-tag evolved'; }
+    else if (rec.due > 0 && rec.due <= now) { stTag.textContent = '복습'; stTag.className = 'state-tag due'; }
     else { stTag.className = 'state-tag hidden'; }
-
-    const dsrEl = $('cardDsrBadge');
-    if (rec.s > 0) {
-      const rNow = FSRS.currentRetrievability(rec, now);
-      dsrEl.textContent = `R ${Math.round((rNow ?? 1) * 100)}% · S ${rec.s.toFixed(1)}d`;
-      dsrEl.classList.remove('hidden');
-    } else {
-      dsrEl.classList.add('hidden');
-    }
 
     $('cardWord').textContent = currentCard.word;
 
@@ -848,11 +762,9 @@
       $('revealRow').classList.add('hidden');
       $('quizGrid').classList.remove('hidden');
       buildQuizOptions(currentCard);
-      $('shortcutLegend').textContent = '선택 1 · 2 · 3 · 4 · 다음 Space · 이미앎 X · 발음 S · 취소 Z';
     } else {
       $('quizGrid').classList.add('hidden');
       $('revealRow').classList.remove('hidden');
-      $('shortcutLegend').textContent = '확인 Space · 모름 ⌥ · 헷갈림/보류 ⌘ · 1초 컷 Space · 이미앎 X · 일시정지 P · 예문 E · 발음 S · 취소 Z';
     }
 
     startPulseTimer();
@@ -860,10 +772,7 @@
 
   function revealAnswer() {
     if (!currentCard || revealed || state.settings.quizMode || state.settings.audioMode) return;
-    if (timerPaused) {
-      resumeTimer();
-      return;
-    }
+    if (timerPaused) { resumeTimer(); return; }
     revealed = true;
     revealTimestampMs = performance.now();
     stopPulseTimer();
@@ -875,7 +784,6 @@
     showRevealedDetails(sec, null, false);
   }
 
-  // Graduate ("이미 앎" — X key): immediately master with S = 90d & remove from queue
   function graduateCurrentCard() {
     if (!currentCard || state.settings.audioMode) return;
     undoSnapshot = {
@@ -900,7 +808,7 @@
     saveState();
     populateDeckSelector();
     updateGlobalUI();
-    toast(`'${card.word}' 졸업 완료 (90일 제외 · Z로 취소)`);
+    toast(`'${card.word}' 졸업 완료`);
     nextCard();
   }
 
@@ -911,12 +819,6 @@
     const grade = explicitGrade ?? FSRS.mapRtToGrade(intent, sec, state.settings.rtWeighted);
     const effectiveBucket = grade === 1 ? 'again' : grade === 2 ? 'hard' : 'good';
     const ratingTag = grade === 4 ? 'easy' : effectiveBucket;
-
-    if (intent === 'good' && grade === 1 && !state.settings.quizMode) {
-      toast(`${sec.toFixed(1)}s — 3초 초과로 '모름' 처리`);
-    } else if (intent === 'good' && grade === 2 && !state.settings.quizMode) {
-      toast(`${sec.toFixed(1)}s — 1.5초 초과로 '느림·보류' 처리`);
-    }
 
     undoSnapshot = {
       state: JSON.parse(JSON.stringify(state)),
@@ -929,18 +831,14 @@
     const now = Date.now();
     const today = todayStr();
 
-    // Track True Retention on genuinely spaced reviews (elapsed >= 0.5 days)
     if (rec.lastReview > 0 && (now - rec.lastReview) >= 0.5 * ONE_DAY_MS) {
       state.stats.trueReviewTotal = (state.stats.trueReviewTotal || 0) + 1;
       if (grade >= 2) state.stats.trueReviewPass = (state.stats.trueReviewPass || 0) + 1;
     }
 
     const fsrsOut = FSRS.review(rec, grade, now, state.settings.desiredRetention);
-    // Apply FSRS Load Balancing (+/-1~2 days to least crowded day) for intervals >= 4d
     let finalInterval = fsrsOut.interval;
-    if (finalInterval >= 4) {
-      finalInterval = FSRS.balanceInterval(finalInterval, buildDueLoadMap());
-    }
+    if (finalInterval >= 4) finalInterval = FSRS.balanceInterval(finalInterval, buildDueLoadMap());
 
     rec.s = fsrsOut.s;
     rec.d = fsrsOut.d;
@@ -951,8 +849,7 @@
     if (grade === 1) {
       rec.reps = 0;
       rec.lapses += 1;
-      const insertAt = Math.min(queue.length, 3);
-      queue.splice(insertAt, 0, card);
+      queue.splice(Math.min(queue.length, 3), 0, card);
     } else if (grade === 2) {
       rec.hardCount += 1;
       rec.reps = Math.max(1, rec.reps);
@@ -971,10 +868,7 @@
     rec.attempts += 1;
     state.cards[card.id] = rec;
 
-    if (state.stats.todayDate !== today) {
-      state.stats.todayDate = today;
-      state.stats.todayCount = 0;
-    }
+    if (state.stats.todayDate !== today) { state.stats.todayDate = today; state.stats.todayCount = 0; }
     state.stats.todayCount += 1;
     state.stats.daily[today] = (state.stats.daily[today] || 0) + 1;
     state.stats.totalTimeMs += cappedMs;
@@ -984,20 +878,12 @@
     else if (sec <= 3.0) state.stats.speedBuckets.warn += 1;
     else state.stats.speedBuckets.slow += 1;
 
-    state.history.unshift({
-      id: card.id,
-      word: card.word,
-      rating: ratingTag,
-      ms: cappedMs,
-      s: rec.s,
-      ts: now,
-    });
+    state.history.unshift({ id: card.id, word: card.word, rating: ratingTag, ms: cappedMs, s: rec.s, ts: now });
     if (state.history.length > 200) state.history.length = 200;
 
-    // Gentle backup reminder every 100 cumulative reviews
     const totalReviews = (state.stats.counts.good || 0) + (state.stats.counts.hard || 0) + (state.stats.counts.again || 0);
     if (totalReviews > 0 && totalReviews % 100 === 0) {
-      setTimeout(() => toast(`누적 ${totalReviews}회 달성! 설정에서 백업을 권장합니다`), 400);
+      setTimeout(() => toast(`누적 ${totalReviews}회 · 설정에서 백업을 권장합니다`), 400);
     }
 
     saveState();
@@ -1008,7 +894,6 @@
 
   function rateCard(intent) {
     if (!currentCard || !revealed || state.settings.quizMode || state.settings.audioMode) return;
-    // 180ms Debounce guard to prevent accidental double-Space skip
     if (performance.now() - revealTimestampMs < REVEAL_DEBOUNCE_MS) return;
     commitRating(intent, true);
   }
@@ -1027,54 +912,27 @@
 
   function updateGlobalUI() {
     const pool = getActiveWordPool();
-    let masteredTotal = 0, learningTotal = 0, dueTotal = 0;
-    const now = Date.now();
+    let masteredTotal = 0, learningTotal = 0;
     for (const w of pool) {
       const rec = state.cards[w.id];
       if (!rec) continue;
       if (isLongTermMastered(rec)) masteredTotal++;
       else if (isShortTermLearning(rec)) learningTotal++;
     }
-    for (const w of ALL_ITEMS) {
-      const rec = state.cards[w.id];
-      if (rec && !rec.graduated && (rec.due || 0) > 0 && rec.due <= now) dueTotal++;
-    }
-
-    const cov = calcCoverage();
-    $('statToday').textContent = state.stats.todayCount;
-    $('statDue').textContent = dueTotal;
-    $('statMastered').textContent = masteredTotal;
-    $('statTotalDenom').textContent = `/${pool.length}`;
-    $('statCoverage').textContent = `${cov.masterPct.toFixed(1)}%`;
 
     const mode = state.settings.mode;
     const isDeckMode = mode === 'deck-freq' || mode === 'deck-day' || mode === 'chunks';
-    $('deckSelectCell').classList.toggle('disabled', !isDeckMode);
+    // Hide deck selector completely when not in a deck mode (zero grayed-out clutter!)
+    $('selectDeck').classList.toggle('hidden', !isDeckMode);
 
-    if (mode === 'smart') {
-      $('deckProgressLabel').textContent = `오늘의 최적 세션 · FSRS 복습 ${dueTotal} + 빈출 신규`;
-      $('deckProgressPct').textContent = `정착 ${masteredTotal} · 학습중 ${learningTotal}`;
-      $('deckProgressFill').style.width = `${(masteredTotal / pool.length) * 100}%`;
-      $('deckLearningFill').style.width = `${((masteredTotal + learningTotal) / pool.length) * 100}%`;
-    } else if (mode === 'due-all') {
-      $('deckProgressLabel').textContent = 'FSRS 복습 대기 큐 (인출확률 낮은 순)';
-      $('deckProgressPct').textContent = `${dueTotal}개 대기`;
-      $('deckProgressFill').style.width = dueTotal === 0 ? '100%' : '0%';
-      $('deckLearningFill').style.width = '0%';
-    } else if (mode === 'weak-all') {
-      const weakCnt = getWeakWords().length;
-      $('deckProgressLabel').textContent = '취약 · 거머리 집중 큐';
-      $('deckProgressPct').textContent = `${weakCnt}개`;
-      $('deckProgressFill').style.width = weakCnt === 0 ? '100%' : '0%';
-      $('deckLearningFill').style.width = '0%';
-    } else {
+    if (isDeckMode) {
       const order = mode === 'chunks' ? 'chunks' : mode === 'deck-day' ? 'day' : 'freq';
       const ds = getDeckStats(state.settings.deckIdx, order);
-      const prefix = order === 'chunks' ? '숙어 세트' : order === 'freq' ? '빈출 세트' : 'DAY';
-      $('deckProgressLabel').textContent = `${prefix} ${String(state.settings.deckIdx + 1).padStart(2, '0')} · 기억 정착`;
-      $('deckProgressPct').textContent = `장기 ${ds.pct}% (${ds.mastered}/${ds.total}) · 학습중 ${ds.learning}`;
       $('deckProgressFill').style.width = `${ds.pct}%`;
       $('deckLearningFill').style.width = `${ds.learnPct}%`;
+    } else {
+      $('deckProgressFill').style.width = `${(masteredTotal / pool.length) * 100}%`;
+      $('deckLearningFill').style.width = `${((masteredTotal + learningTotal) / pool.length) * 100}%`;
     }
 
     const ds = getDeckStats(state.settings.deckIdx);
@@ -1082,13 +940,13 @@
     $('btnStage1').classList.toggle('active', !state.settings.quizMode && !state.settings.audioMode && state.settings.stage === 1);
     $('btnStage2').classList.toggle('active', !state.settings.quizMode && !state.settings.audioMode && state.settings.stage === 2);
     $('btnStage2').classList.toggle('locked', !canStage2);
-    $('btnStage2').textContent = canStage2 ? '문맥' : '문맥잠금';
     $('btnQuizMode').classList.toggle('active', state.settings.quizMode && !state.settings.audioMode);
     $('btnAudioMode').classList.toggle('active', state.settings.audioMode);
 
-    $('btnPronToggle').classList.toggle('active', state.settings.showPron);
     document.body.classList.toggle('dark', state.settings.darkMode);
     $('btnThemeToggle').textContent = state.settings.darkMode ? '라이트' : '다크';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', state.settings.darkMode ? '#000000' : '#F5F5F7');
   }
 
   function renderDeckGrid() {
@@ -1103,14 +961,8 @@
       const words = getDeckWords(i, order);
       const tile = document.createElement('div');
       tile.className = `deck-tile ${ds.pct === 100 ? 'mastered' : ''}`;
-      const title = order === 'chunks'
-        ? `숙어 세트 ${String(i + 1).padStart(2, '0')}`
-        : order === 'freq'
-          ? `빈출 세트 ${String(i + 1).padStart(2, '0')}`
-          : `DAY ${String(i + 1).padStart(2, '0')}`;
-      const sub = order === 'day'
-        ? `${words[0]?.word} – ${words[words.length - 1]?.word}`
-        : `수능 ${words[0]?.examCount ?? 0}–${words[words.length - 1]?.examCount ?? 0}회 · 학습중 ${ds.learning}`;
+      const title = order === 'chunks' ? `숙어 세트 ${String(i + 1).padStart(2, '0')}` : order === 'freq' ? `빈출 세트 ${String(i + 1).padStart(2, '0')}` : `DAY ${String(i + 1).padStart(2, '0')}`;
+      const sub = order === 'day' ? `${words[0]?.word} – ${words[words.length - 1]?.word}` : `수능 ${words[0]?.examCount ?? 0}–${words[words.length - 1]?.examCount ?? 0}회`;
 
       tile.innerHTML = `
         <div class="deck-tile-top">
@@ -1118,7 +970,7 @@
           <span class="deck-tile-pct">${ds.pct}%</span>
         </div>
         <div class="deck-tile-sub">${sub}</div>
-        <div class="hairline-track dual">
+        <div class="hairline-track">
           <div class="hairline-fill learning" style="width:${ds.learnPct}%"></div>
           <div class="hairline-fill" style="width:${ds.pct}%"></div>
         </div>
@@ -1155,12 +1007,11 @@
       const rec = getCardRecord(w.id);
       const status = rec.graduated ? '졸업' : rec.s > 0 ? `S ${rec.s.toFixed(1)}d` : '미학습';
       const memoHtml = rec.memo ? `<span class="search-memo">메모: ${rec.memo}</span>` : '';
-      const tag = w.isChunk ? '숙어 · ' : '';
       return `
         <div class="search-row">
           <div>
             <span class="search-word">${w.word}</span>
-            <span class="search-pron">${tag}${w.pron} · 수능 ${w.examCount}/24회</span>
+            <span class="search-pron">${w.isChunk ? '숙어 · ' : ''}${w.pron} · 수능 ${w.examCount}회</span>
           </div>
           <div class="search-meaning">${w.meaning}${memoHtml}</div>
           <span class="mono muted-sm">${status}</span>
@@ -1188,8 +1039,7 @@
     const todayStartMs = todayStart.getTime();
 
     const pool = getActiveWordPool();
-    let sLong = 0, sMid = 0, sShort = 0;
-    let rSum = 0, rCount = 0;
+    let sLong = 0, sMid = 0, sShort = 0, rSum = 0, rCount = 0;
     const forecast = [0, 0, 0, 0, 0, 0, 0];
 
     for (const w of pool) {
@@ -1231,49 +1081,38 @@
     $('ringCovLearnArc').style.strokeDashoffset = String(CIRC * (1 - cov.learnPct / 100));
 
     $('milestoneFill').style.width = `${Math.min(100, masterPct)}%`;
-    document.querySelectorAll('.m-dot').forEach(dot => {
-      dot.classList.toggle('reached', masterPct >= Number(dot.dataset.at));
-    });
+    document.querySelectorAll('.m-dot').forEach(dot => dot.classList.toggle('reached', masterPct >= Number(dot.dataset.at)));
 
     const activeDays = Object.values(state.stats.daily).filter(v => v > 0).length;
     if (learnCnt >= 10 && activeDays >= 1) {
       const pacePerDay = Math.max(5, learnCnt / activeDays);
       const remain = Math.max(0, N - masteredCnt);
       const estDays = Math.ceil(remain / pacePerDay);
-      $('etaLabel').textContent = remain === 0
-        ? `${N}단어 장기 정착 완료`
-        : `현재 페이스 기준 약 ${estDays}일 뒤 완주 (${todayStr(estDays).replace(/-/g, '.')} 예상)`;
+      $('etaLabel').textContent = remain === 0 ? `${N}단어 장기 정착 완료` : `현재 페이스 기준 약 ${estDays}일 뒤 완주 (${todayStr(estDays).replace(/-/g, '.')})`;
     } else {
       $('etaLabel').textContent = '10단어 이상 학습 시 완주 예상일 자동 산출';
     }
 
-    // True Retention Diagnosis
     const trTot = state.stats.trueReviewTotal || 0;
     const trPass = state.stats.trueReviewPass || 0;
     const targetPct = Math.round(state.settings.desiredRetention * 100);
     if (trTot >= 10) {
       const trPct = Math.round((trPass / trTot) * 100);
       $('kpiTrueRetention').textContent = `${trPct}%`;
-      if (trPct > targetPct + 4) {
-        $('retentionAdviceText').textContent = `실제 복습 기억률(${trPct}%)이 목표(${targetPct}%)보다 높습니다. 목표를 85%로 낮춰 복습 시간을 아낄 수 있습니다.`;
-      } else if (trPct < targetPct - 5) {
-        $('retentionAdviceText').textContent = `실제 복습 기억률(${trPct}%)이 목표(${targetPct}%)보다 낮습니다. 신규 양을 잠시 줄이거나 목표를 95%로 올려 정착을 다지세요.`;
-      } else {
-        $('retentionAdviceText').textContent = `실제 복습 기억률(${trPct}%)이 목표(${targetPct}%)와 완벽히 일치하는 최적 구간입니다.`;
-      }
+      if (trPct > targetPct + 4) $('retentionAdviceText').textContent = `실제 복습 기억률(${trPct}%)이 목표(${targetPct}%)보다 높습니다. 목표를 85%로 낮춰 시간을 아낄 수 있습니다.`;
+      else if (trPct < targetPct - 5) $('retentionAdviceText').textContent = `실제 복습 기억률(${trPct}%)이 목표(${targetPct}%)보다 낮습니다. 목표를 95%로 올려 정착을 다지세요.`;
+      else $('retentionAdviceText').textContent = `실제 복습 기억률(${trPct}%)이 목표(${targetPct}%)와 일치하는 최적 구간입니다.`;
     } else {
       $('kpiTrueRetention').textContent = '—';
-      $('retentionAdviceText').textContent = `수면 후 복습이 10회 이상 쌓이면(현재 ${trTot}회) 목표(${targetPct}%) 대비 실제 기억률을 자동 진단합니다.`;
+      $('retentionAdviceText').textContent = `수면 후 복습이 10회 이상 쌓이면(현재 ${trTot}회) 실제 기억률을 자동 진단합니다.`;
     }
 
     $('kpiStreak').textContent = `${calcStreak()}일`;
     $('kpiTotalReviews').textContent = total.toLocaleString();
     $('kpiGoodRate').textContent = `${pct(c.good || 0)}%`;
-    $('kpiAvgSpeed').textContent = state.stats.timedCount > 0
-      ? `${(state.stats.totalTimeMs / state.stats.timedCount / 1000).toFixed(1)}s` : '—';
+    $('kpiAvgSpeed').textContent = state.stats.timedCount > 0 ? `${(state.stats.totalTimeMs / state.stats.timedCount / 1000).toFixed(1)}s` : '—';
     $('kpiAvgR').textContent = rCount > 0 ? `${Math.round((rSum / rCount) * 100)}%` : '—';
 
-    // 56-day heatmap
     const hmCells = [];
     let hmTotal = 0;
     for (let i = -55; i <= 0; i++) {
@@ -1283,20 +1122,17 @@
       const lvl = cnt === 0 ? 0 : cnt < 15 ? 1 : cnt < 40 ? 2 : cnt < 80 ? 3 : 4;
       hmCells.push(`<span class="hm-cell l${lvl}" title="${ds}: ${cnt}회"></span>`);
     }
-    $('heatmapTotalLabel').textContent = `56일 누적 ${hmTotal.toLocaleString()}회`;
+    $('heatmapTotalLabel').textContent = `${hmTotal.toLocaleString()}회`;
     $('heatmapGrid').innerHTML = hmCells.join('');
 
-    // Upcoming 7-day forecast
     const fcTotal = forecast.reduce((a, b) => a + b, 0);
     const maxFc = Math.max(1, ...forecast);
     const fcLabels = ['오늘', '내일', '+2일', '+3일', '+4일', '+5일', '+6일'];
-    $('forecastTotalLabel').textContent = `7일간 ${fcTotal}개 예정`;
+    $('forecastTotalLabel').textContent = `${fcTotal}개`;
     $('forecastChart').innerHTML = forecast.map((cnt, idx) => `
       <div class="week-col">
         <span class="week-val mono">${cnt || ''}</span>
-        <div class="week-bar-wrap">
-          <div class="week-bar forecast-bar" style="height:${Math.max(4, Math.round((cnt / maxFc) * 100))}%"></div>
-        </div>
+        <div class="week-bar-wrap"><div class="week-bar forecast-bar" style="height:${Math.max(4, Math.round((cnt / maxFc) * 100))}%"></div></div>
         <span class="week-day">${fcLabels[idx]}</span>
       </div>
     `).join('');
@@ -1306,7 +1142,7 @@
     $('barStabMid').style.width = `${((sMid / N) * 100).toFixed(2)}%`;
     $('barStabShort').style.width = `${((sShort / N) * 100).toFixed(2)}%`;
 
-    $('distCounts').textContent = `1초 컷 ${c.good || 0} · 애매 ${c.hard || 0} · 모름 ${c.again || 0}`;
+    $('distCounts').textContent = `${c.good || 0} · ${c.hard || 0} · ${c.again || 0}`;
     $('barGood').style.width = exactPct(c.good || 0);
     $('barHard').style.width = exactPct(c.hard || 0);
     $('barAgain').style.width = exactPct(c.again || 0);
@@ -1314,8 +1150,7 @@
     const sb = state.stats.speedBuckets;
     const sbTot = (sb.fast || 0) + (sb.warn || 0) + (sb.slow || 0);
     const sPct = n => sbTot > 0 ? Math.round((n / sbTot) * 100) : 0;
-    $('speedAvgLabel').textContent = state.stats.timedCount > 0
-      ? `평균 ${(state.stats.totalTimeMs / state.stats.timedCount / 1000).toFixed(1)}s` : '평균 —';
+    $('speedAvgLabel').textContent = state.stats.timedCount > 0 ? `평균 ${(state.stats.totalTimeMs / state.stats.timedCount / 1000).toFixed(1)}s` : '평균 —';
     $('speedFastFill').style.width = `${sPct(sb.fast || 0)}%`;
     $('speedWarnFill').style.width = `${sPct(sb.warn || 0)}%`;
     $('speedSlowFill').style.width = `${sPct(sb.slow || 0)}%`;
@@ -1337,24 +1172,22 @@
     $('weekChart').innerHTML = days.map(d => `
       <div class="week-col">
         <span class="week-val mono">${d.cnt || ''}</span>
-        <div class="week-bar-wrap">
-          <div class="week-bar" style="height:${Math.max(4, Math.round((d.cnt / maxDay) * 100))}%"></div>
-        </div>
+        <div class="week-bar-wrap"><div class="week-bar" style="height:${Math.max(4, Math.round((d.cnt / maxDay) * 100))}%"></div></div>
         <span class="week-day">${d.dow}</span>
       </div>
     `).join('');
 
     const weak = getWeakWords();
-    $('weakTotalBadge').textContent = `총 ${weak.length}개`;
+    $('weakTotalBadge').textContent = `${weak.length}개`;
     $('weakList').innerHTML = weak.length === 0
-      ? '<div class="empty-state">아직 모름 · 애매로 기록된 취약 단어가 없습니다.</div>'
+      ? '<div class="empty-state">아직 취약 단어가 없습니다.</div>'
       : weak.slice(0, 20).map(({ word, rec }) => {
           const avg = rec.attempts > 0 ? `${(rec.totalTimeMs / rec.attempts / 1000).toFixed(1)}s` : '—';
           return `
             <div class="data-row">
               <span class="data-word">${word.word}</span>
               <span class="data-meaning">${word.meaning}${rec.memo ? ' · ' + rec.memo : ''}</span>
-              <span class="mono accent-red">D ${rec.d.toFixed(1)} · 오답 ${rec.lapses}${isLeech(rec) ? ' · 거머리' : ''}</span>
+              <span class="mono accent-red">D ${rec.d.toFixed(1)} · 오답 ${rec.lapses}</span>
               <span class="mono muted-sm" style="text-align:right">${avg}</span>
             </div>
           `;
@@ -1362,7 +1195,7 @@
 
     const rateLabel = { easy: '초고속', good: '1초 컷', hard: '보류', again: '모름' };
     $('recentLog').innerHTML = state.history.length === 0
-      ? '<div class="empty-state">아직 선택한 학습 기록이 없습니다.</div>'
+      ? '<div class="empty-state">아직 학습 기록이 없습니다.</div>'
       : state.history.slice(0, 30).map(h => {
           const w = WORDS_BY_ID.get(h.id);
           return `
@@ -1384,10 +1217,8 @@
     if (name === 'stats') renderStats();
   }
 
-  // Compact Base64 Sync Code helpers (PC <-> iPhone clipboard sync)
   function encodeSyncCode(obj) {
-    const json = JSON.stringify(obj);
-    const bytes = new TextEncoder().encode(json);
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
     let bin = '';
     bytes.forEach(b => { bin += String.fromCharCode(b); });
     return 'VOCAB1:' + btoa(bin);
@@ -1395,7 +1226,7 @@
 
   function decodeSyncCode(code) {
     const clean = code.trim();
-    if (!clean.startsWith('VOCAB1:')) throw new Error('Invalid prefix');
+    if (!clean.startsWith('VOCAB1:')) throw new Error('Invalid');
     const bin = atob(clean.slice(7));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -1403,32 +1234,22 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll('.nav-item').forEach(tab => {
-      tab.addEventListener('click', () => switchView(tab.dataset.view));
-    });
+    document.querySelectorAll('.nav-item').forEach(tab => tab.addEventListener('click', () => switchView(tab.dataset.view)));
 
-    // Auto-pause on tab hide or window blur (protects against unfair 3s timeout!)
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) pauseTimer('화면 이탈로 일시정지 · 탭하여 0.0s 재개');
-    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pauseTimer('일시정지 · 탭하여 재개'); });
     window.addEventListener('blur', () => {
       soloModifier = null;
       if ($('view-study').classList.contains('active') && $('settingsModal').classList.contains('hidden')) {
-        pauseTimer('창 이탈로 일시정지 · 탭하여 0.0s 재개');
+        pauseTimer('일시정지 · 탭하여 재개');
       }
     });
 
-    $('btnPauseTimer').addEventListener('click', e => {
+    // Clicking the timer itself toggles pause (no extra pause button clutter!)
+    $('reflexTimer').addEventListener('click', e => {
       e.stopPropagation();
+      if (revealed || state.settings.audioMode) return;
       if (timerPaused) resumeTimer();
-      else pauseTimer('일시정지됨 · 재개 누르면 0.0s부터 측정');
-    });
-
-    $('btnPronToggle').addEventListener('click', () => {
-      state.settings.showPron = !state.settings.showPron;
-      saveState();
-      updateGlobalUI();
-      if (revealed) $('cardPron').classList.toggle('hidden', !state.settings.showPron);
+      else pauseTimer('일시정지 · 탭하여 재개');
     });
 
     $('btnThemeToggle').addEventListener('click', () => {
@@ -1459,6 +1280,13 @@
     $('selectDeckOrderView').addEventListener('change', renderDeckGrid);
     $('inputWordSearch').addEventListener('input', e => renderSearch(e.target.value));
 
+    $('btnToggleMemo').addEventListener('click', e => {
+      e.stopPropagation();
+      const wrap = $('memoWrap');
+      wrap.classList.toggle('hidden');
+      if (!wrap.classList.contains('hidden')) $('inputCardMemo').focus();
+    });
+
     $('inputCardMemo').addEventListener('click', e => e.stopPropagation());
     $('inputCardMemo').addEventListener('input', e => {
       if (!currentCard) return;
@@ -1473,11 +1301,8 @@
     $('btnGraduate').addEventListener('click', e => { e.stopPropagation(); graduateCurrentCard(); });
 
     $('btnStage1').addEventListener('click', () => {
-      state.settings.stage = 1;
-      state.settings.quizMode = false;
-      state.settings.audioMode = false;
-      saveState();
-      buildQueue();
+      state.settings.stage = 1; state.settings.quizMode = false; state.settings.audioMode = false;
+      saveState(); buildQueue();
     });
 
     $('btnStage2').addEventListener('click', () => {
@@ -1490,36 +1315,24 @@
         state.settings.mode = 'deck-freq';
         $('selectMode').value = 'deck-freq';
       }
-      state.settings.stage = 2;
-      state.settings.quizMode = false;
-      state.settings.audioMode = false;
-      saveState();
-      buildQueue();
+      state.settings.stage = 2; state.settings.quizMode = false; state.settings.audioMode = false;
+      saveState(); buildQueue();
     });
 
     $('btnQuizMode').addEventListener('click', () => {
-      state.settings.quizMode = !state.settings.quizMode;
-      state.settings.audioMode = false;
-      saveState();
-      buildQueue();
+      state.settings.quizMode = !state.settings.quizMode; state.settings.audioMode = false;
+      saveState(); buildQueue();
     });
 
     $('btnAudioMode').addEventListener('click', () => {
       state.settings.audioMode = !state.settings.audioMode;
       if (state.settings.audioMode) state.settings.quizMode = false;
-      saveState();
-      buildQueue();
+      saveState(); buildQueue();
     });
 
     $('btnAudioPlay').addEventListener('click', () => {
-      if (audioRunning) {
-        stopAudioLoop();
-        $('audioPhase').textContent = '일시정지됨';
-      } else {
-        audioRunning = true;
-        $('btnAudioPlay').textContent = '일시정지';
-        playCurrentAudioItem();
-      }
+      if (audioRunning) { stopAudioLoop(); $('audioPhase').textContent = '일시정지됨'; }
+      else { audioRunning = true; $('btnAudioPlay').textContent = '일시정지'; playCurrentAudioItem(); }
     });
 
     $('btnAudioSkip').addEventListener('click', () => {
@@ -1527,71 +1340,50 @@
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       audioIndex = (audioIndex + 1) % Math.max(1, queue.length);
       if (audioRunning) playCurrentAudioItem();
-      else if (queue.length) {
-        $('audioWord').textContent = queue[audioIndex].word;
-        $('audioMeaningPreview').classList.add('hidden');
-      }
+      else if (queue.length) { $('audioWord').textContent = queue[audioIndex].word; $('audioMeaningPreview').classList.add('hidden'); }
     });
 
     $('btnReveal').addEventListener('click', revealAnswer);
     $('cardTapArea').addEventListener('click', e => {
-      if (e.target.closest('#btnSpeak') || e.target.closest('.quiz-opt') || e.target.closest('#inputCardMemo') || e.target.closest('.ex-cycle-btn') || e.target.closest('#audioPanel')) return;
+      if (e.target.closest('#btnSpeak') || e.target.closest('.quiz-opt') || e.target.closest('#inputCardMemo') || e.target.closest('.ex-cycle-btn') || e.target.closest('#audioPanel') || e.target.closest('#btnToggleMemo')) return;
       if (timerPaused) { resumeTimer(); return; }
       if (!revealed && !state.settings.quizMode && !state.settings.audioMode) revealAnswer();
     });
 
-    $('btnSpeak').addEventListener('click', e => {
-      e.stopPropagation();
-      if (currentCard) speakText(currentCard.word, 'en-US', 0.92);
-    });
+    $('btnSpeak').addEventListener('click', e => { e.stopPropagation(); if (currentCard) speakText(currentCard.word, 'en-US', 0.92); });
 
-    document.querySelectorAll('.rate-cell').forEach(btn => {
-      btn.addEventListener('click', () => rateCard(btn.dataset.rate));
-    });
-
+    document.querySelectorAll('.rate-cell').forEach(btn => btn.addEventListener('click', () => rateCard(btn.dataset.rate)));
     $('btnQuizNext').addEventListener('click', nextCard);
-    $('btnUndo').addEventListener('click', undoLast);
+    $('btnUndo').addEventListener('click', e => { e.stopPropagation(); undoLast(); });
 
     document.querySelectorAll('.size-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         state.settings.sessionSize = Number(btn.dataset.size);
-        saveState();
-        buildQueue();
+        saveState(); buildQueue();
       });
     });
 
     $('btnMoreSession').addEventListener('click', buildQueue);
     $('btnNextDeck').addEventListener('click', () => {
-      const list = getOrderedList();
-      const totalDecks = Math.max(1, Math.ceil(list.length / DECK_SIZE));
+      const totalDecks = Math.max(1, Math.ceil(getOrderedList().length / DECK_SIZE));
       state.settings.deckIdx = (state.settings.deckIdx + 1) % totalDecks;
-      if (state.settings.mode === 'smart') {
-        state.settings.mode = 'deck-freq';
-        $('selectMode').value = 'deck-freq';
-      }
-      state.settings.stage = 1;
-      saveState();
-      populateDeckSelector();
-      buildQueue();
+      if (state.settings.mode === 'smart') { state.settings.mode = 'deck-freq'; $('selectMode').value = 'deck-freq'; }
+      state.settings.stage = 1; saveState(); populateDeckSelector(); buildQueue();
     });
     $('btnGoStats').addEventListener('click', () => switchView('stats'));
     $('btnStartWeakFromStats').addEventListener('click', () => {
-      if (getWeakWords().length === 0) { toast('아직 취약 단어가 없습니다'); return; }
-      state.settings.mode = 'weak-all';
-      state.settings.quizMode = false;
-      state.settings.audioMode = false;
-      saveState();
-      $('selectMode').value = 'weak-all';
-      switchView('study');
-      buildQueue();
+      if (getWeakWords().length === 0) { toast('취약 단어가 없습니다'); return; }
+      state.settings.mode = 'weak-all'; state.settings.quizMode = false; state.settings.audioMode = false;
+      saveState(); $('selectMode').value = 'weak-all'; switchView('study'); buildQueue();
     });
 
     // Settings Modal
     $('btnSettings').addEventListener('click', () => {
-      pauseTimer('설정 확인 중 일시정지');
+      pauseTimer('일시정지 · 탭하여 재개');
       $('settingRetention').value = String(state.settings.desiredRetention);
+      $('settingShowPron').checked = state.settings.showPron;
       $('settingTestedOnly').checked = state.settings.testedOnly;
       $('settingRtWeighted').checked = state.settings.rtWeighted;
       $('settingAutoContext').checked = state.settings.autoContext;
@@ -1602,61 +1394,23 @@
     $('btnCloseModal').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
     document.querySelector('.modal-backdrop').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
 
-    $('settingRetention').addEventListener('change', e => {
-      state.settings.desiredRetention = Number(e.target.value);
-      saveState();
-      toast(`목표 기억 유지율 ${Math.round(state.settings.desiredRetention * 100)}% 적용`);
-    });
+    $('settingRetention').addEventListener('change', e => { state.settings.desiredRetention = Number(e.target.value); saveState(); toast(`목표 기억률 ${Math.round(state.settings.desiredRetention * 100)}%`); });
+    $('settingShowPron').addEventListener('change', e => { state.settings.showPron = e.target.checked; saveState(); if (revealed) $('cardPron').classList.toggle('hidden', !state.settings.showPron); });
+    $('settingTestedOnly').addEventListener('change', e => { state.settings.testedOnly = e.target.checked; state.settings.deckIdx = 0; saveState(); populateDeckSelector(); buildQueue(); });
+    $('settingRtWeighted').addEventListener('change', e => { state.settings.rtWeighted = e.target.checked; saveState(); });
+    $('settingAutoContext').addEventListener('change', e => { state.settings.autoContext = e.target.checked; saveState(); });
+    $('settingShuffle').addEventListener('change', e => { state.settings.shuffle = e.target.checked; saveState(); buildQueue(); });
+    $('settingUnlockStage2').addEventListener('change', e => { state.settings.unlockStage2 = e.target.checked; saveState(); updateGlobalUI(); });
 
-    $('settingTestedOnly').addEventListener('change', e => {
-      state.settings.testedOnly = e.target.checked;
-      state.settings.deckIdx = 0;
-      saveState();
-      populateDeckSelector();
-      buildQueue();
-      toast(e.target.checked ? '최근 8년 기출 출제 1,477단어 우선 모드 ON' : '전체 2,000단어 모드');
-    });
-
-    $('settingRtWeighted').addEventListener('change', e => {
-      state.settings.rtWeighted = e.target.checked;
-      saveState();
-      toast(e.target.checked ? '3단계 반사신경 잠금 ON' : '반사신경 잠금 OFF');
-    });
-
-    $('settingAutoContext').addEventListener('change', e => {
-      state.settings.autoContext = e.target.checked;
-      saveState();
-    });
-
-    $('settingShuffle').addEventListener('change', e => {
-      state.settings.shuffle = e.target.checked;
-      saveState();
-      buildQueue();
-    });
-
-    $('settingUnlockStage2').addEventListener('change', e => {
-      state.settings.unlockStage2 = e.target.checked;
-      saveState();
-      updateGlobalUI();
-    });
-
-    // 1-Click Clipboard Sync Code (PC <-> iPhone)
     $('btnCopySyncCode').addEventListener('click', async () => {
-      try {
-        const code = encodeSyncCode(state);
-        await navigator.clipboard.writeText(code);
-        toast('동기화 코드를 클립보드에 복사했습니다 (다른 기기에 붙여넣기)');
-      } catch {
-        prompt('아래 동기화 코드를 복사하세요:', encodeSyncCode(state));
-      }
+      try { await navigator.clipboard.writeText(encodeSyncCode(state)); toast('동기화 코드를 복사했습니다'); }
+      catch { prompt('동기화 코드를 복사하세요:', encodeSyncCode(state)); }
     });
 
     $('btnPasteSyncCode').addEventListener('click', async () => {
       let code = '';
       try { code = await navigator.clipboard.readText(); } catch {}
-      if (!code || !code.trim().startsWith('VOCAB1:')) {
-        code = prompt('동기화 코드(VOCAB1:...)를 붙여넣으세요:') || '';
-      }
+      if (!code || !code.trim().startsWith('VOCAB1:')) code = prompt('동기화 코드(VOCAB1:...)를 붙여넣으세요:') || '';
       if (!code.trim()) return;
       try {
         const parsed = decodeSyncCode(code);
@@ -1664,25 +1418,19 @@
         const cards = {};
         for (const [k, v] of Object.entries(parsed.cards)) cards[k] = migrateCard(v);
         state = { ...defaultState(), ...parsed, cards };
-        saveState();
-        populateDeckSelector();
-        buildQueue();
+        saveState(); populateDeckSelector(); buildQueue();
         $('settingsModal').classList.add('hidden');
-        toast('동기화 코드로 학습 기록을 불러왔습니다');
-      } catch {
-        toast('올바른 동기화 코드가 아닙니다');
-      }
+        toast('학습 기록을 동기화했습니다');
+      } catch { toast('올바른 동기화 코드가 아닙니다'); }
     });
 
     $('btnExportBackup').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = `vocab-fsrs-backup-${todayStr()}.json`;
-      a.click();
+      a.href = url; a.download = `vocab-fsrs-backup-${todayStr()}.json`; a.click();
       URL.revokeObjectURL(url);
-      toast('학습 기록 JSON을 백업했습니다');
+      toast('백업 파일을 저장했습니다');
     });
 
     $('inputImportBackup').addEventListener('change', e => {
@@ -1696,26 +1444,18 @@
           const cards = {};
           for (const [k, v] of Object.entries(parsed.cards)) cards[k] = migrateCard(v);
           state = { ...defaultState(), ...parsed, cards };
-          saveState();
-          populateDeckSelector();
-          buildQueue();
+          saveState(); populateDeckSelector(); buildQueue();
           $('settingsModal').classList.add('hidden');
           toast('백업을 불러왔습니다');
-        } catch {
-          toast('올바른 백업 파일이 아닙니다');
-        }
+        } catch { toast('올바른 백업 파일이 아닙니다'); }
       };
       reader.readAsText(file);
     });
 
     $('btnResetProgress').addEventListener('click', () => {
-      if (!confirm('모든 학습 기록과 FSRS 통계를 초기화할까요?')) return;
-      state = defaultState();
-      undoSnapshot = null;
-      $('btnUndo').classList.add('hidden');
-      saveState();
-      populateDeckSelector();
-      buildQueue();
+      if (!confirm('모든 학습 기록을 초기화할까요?')) return;
+      state = defaultState(); undoSnapshot = null; $('btnUndo').classList.add('hidden');
+      saveState(); populateDeckSelector(); buildQueue();
       $('settingsModal').classList.add('hidden');
       toast('기록을 초기화했습니다');
     });
@@ -1726,16 +1466,10 @@
       if (!$('settingsModal').classList.contains('hidden')) return;
       if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
 
-      if ((e.key === 'Alt' || e.key === 'Meta') && !e.repeat) {
-        soloModifier = e.key;
-        return;
-      }
+      if ((e.key === 'Alt' || e.key === 'Meta') && !e.repeat) { soloModifier = e.key; return; }
       if (soloModifier && e.key !== soloModifier) {
         if (soloModifier === 'Alt' && e.code === 'Space' && revealed && !state.settings.quizMode) {
-          e.preventDefault();
-          soloModifier = null;
-          rateCard('again');
-          return;
+          e.preventDefault(); soloModifier = null; rateCard('again'); return;
         }
         soloModifier = null;
       }
@@ -1743,26 +1477,10 @@
       if (e.metaKey || e.ctrlKey) return;
 
       if (e.code === 'KeyZ' && !e.shiftKey) { e.preventDefault(); undoLast(); return; }
-      if (e.code === 'KeyP' && !revealed && !state.settings.audioMode) {
-        e.preventDefault();
-        if (timerPaused) resumeTimer(); else pauseTimer();
-        return;
-      }
-      if (e.code === 'KeyX' && currentCard && !state.settings.audioMode) {
-        e.preventDefault();
-        graduateCurrentCard();
-        return;
-      }
-      if (e.code === 'KeyS' && currentCard) {
-        e.preventDefault();
-        speakText(currentCard.word, 'en-US', 0.92);
-        return;
-      }
-      if (e.code === 'KeyE' && currentCard && (revealed || currentIsContext)) {
-        e.preventDefault();
-        cycleExample();
-        return;
-      }
+      if (e.code === 'KeyP' && !revealed && !state.settings.audioMode) { e.preventDefault(); if (timerPaused) resumeTimer(); else pauseTimer(); return; }
+      if (e.code === 'KeyX' && currentCard && !state.settings.audioMode) { e.preventDefault(); graduateCurrentCard(); return; }
+      if (e.code === 'KeyS' && currentCard) { e.preventDefault(); speakText(currentCard.word, 'en-US', 0.92); return; }
+      if (e.code === 'KeyE' && currentCard && (revealed || currentIsContext)) { e.preventDefault(); cycleExample(); return; }
 
       if (state.settings.audioMode) {
         if (e.code === 'Space') { e.preventDefault(); $('btnAudioPlay').click(); }
@@ -1774,8 +1492,7 @@
           const target = document.querySelectorAll('.quiz-opt')[Number(e.key) - 1];
           if (target) target.click();
         } else if (quizAnswered && (e.code === 'Space' || e.code === 'Enter')) {
-          e.preventDefault();
-          nextCard();
+          e.preventDefault(); nextCard();
         }
         return;
       }
@@ -1785,20 +1502,15 @@
         if (timerPaused) { resumeTimer(); return; }
         if (!revealed) revealAnswer();
         else rateCard('good');
-      } else if (revealed && e.key === '1') {
-        rateCard('again');
-      } else if (revealed && e.key === '2') {
-        rateCard('hard');
-      } else if (revealed && e.key === '3') {
-        rateCard('good');
-      }
+      } else if (revealed && e.key === '1') { rateCard('again'); }
+      else if (revealed && e.key === '2') { rateCard('hard'); }
+      else if (revealed && e.key === '3') { rateCard('good'); }
     });
 
     document.addEventListener('keyup', e => {
       if (!soloModifier || e.key !== soloModifier) return;
       const mod = soloModifier;
       soloModifier = null;
-
       if (!$('view-study').classList.contains('active')) return;
       if (!$('settingsModal').classList.contains('hidden')) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -1811,9 +1523,7 @@
 
   $('selectMode').value = state.settings.mode;
   $('selectDeckOrderView').value = state.settings.order;
-  document.querySelectorAll('.size-btn').forEach(b => {
-    b.classList.toggle('active', Number(b.dataset.size) === state.settings.sessionSize);
-  });
+  document.querySelectorAll('.size-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.size) === state.settings.sessionSize));
   populateDeckSelector();
   bindEvents();
   buildQueue();

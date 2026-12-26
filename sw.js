@@ -1,12 +1,12 @@
-const CACHE_NAME = 'vocab-fsrs-v4';
+const CACHE_NAME = 'vocab-fsrs-v5';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4',
-  './fsrs.js?v=4',
-  './vocab_data.js?v=4',
-  './chunks_data.js?v=4',
-  './app.js?v=4',
+  './styles.css?v=5',
+  './fsrs.js?v=5',
+  './vocab_data.js?v=5',
+  './chunks_data.js?v=5',
+  './app.js?v=5',
   './manifest.json',
   './icon.svg',
 ];
@@ -27,7 +27,6 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Cache-first for offline subway reliability, with silent background revalidation when online
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
