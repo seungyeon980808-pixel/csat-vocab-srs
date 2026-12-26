@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocab-fsrs-v7';
+const CACHE_NAME = 'vocab-fsrs-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,7 @@ const ASSETS = [
   './fsrs.js?v=5',
   './vocab_data.js?v=5',
   './chunks_data.js?v=5',
-  './app.js?v=7',
+  './app.js?v=8',
   './manifest.json',
   './icon.svg',
 ];

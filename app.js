@@ -816,7 +816,8 @@
     revealed = true;
     revealTimestampMs = performance.now();
     stopPulseTimer();
-    lockedElapsedMs = forcedMs ?? Math.max(100, performance.now() - cardStartMs);
+    const validForced = typeof forcedMs === 'number' && Number.isFinite(forcedMs);
+    lockedElapsedMs = validForced ? forcedMs : Math.max(100, performance.now() - cardStartMs);
     const sec = lockedElapsedMs / 1000;
 
     $('revealRow').classList.add('hidden');
@@ -1380,7 +1381,7 @@
       else if (queue.length) { $('audioWord').textContent = queue[audioIndex].word; $('audioMeaningPreview').classList.add('hidden'); }
     });
 
-    $('btnReveal').addEventListener('click', revealAnswer);
+    $('btnReveal').addEventListener('click', () => revealAnswer());
     $('cardTapArea').addEventListener('click', e => {
       if (e.target.closest('#btnSpeak') || e.target.closest('.quiz-opt') || e.target.closest('#inputCardMemo') || e.target.closest('.ex-cycle-btn') || e.target.closest('#audioPanel') || e.target.closest('#btnToggleMemo') || e.target.closest('#btnToggleDetails')) return;
       if (timerPaused) { resumeTimer(); return; }
