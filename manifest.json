@@ -1,0 +1,9 @@
+{
+  "name": "VOCAB — FSRS 1초 컷 수능 영단어",
+  "short_name": "VOCAB",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7f5",
+  "theme_color": "#131f18",
+  "lang": "ko"
+}
