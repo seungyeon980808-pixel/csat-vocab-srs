@@ -350,6 +350,7 @@
     lockedElapsedMs = 0;
     const timerEl = $('reflexTimer');
     const fillEl = $('pulseFill');
+    const statusEl = $('reflexFeedback');
 
     function tick() {
       const sec = (performance.now() - cardStartMs) / 1000;
@@ -358,6 +359,10 @@
       const cls = sec <= 1.2 ? 'fast' : sec <= 2.2 ? 'warn' : 'slow';
       timerEl.className = `timer mono ${cls}`;
       fillEl.className = `pulse-fill ${cls}`;
+      statusEl.className = `reflex-status ${cls}`;
+      if (sec <= 1.2) statusEl.textContent = '1초 컷 구간 · 바로 뜻 떠올리기';
+      else if (sec <= 2.2) statusEl.textContent = '적정 구간 · 곧 2.2초 마감';
+      else statusEl.textContent = '2.2초 초과 · 자동화 미달 구간';
       if (!revealed) rafId = requestAnimationFrame(tick);
     }
     rafId = requestAnimationFrame(tick);
@@ -504,54 +509,78 @@
     const fb = $('reflexFeedback');
     if (isQuiz) {
       if (forcedGrade === 4) {
-        fb.className = 'reflex-note fast';
+        fb.className = 'reflex-status fast';
         fb.textContent = `${sec.toFixed(1)}s · 초고속 정답 (FSRS Easy)`;
       } else if (forcedGrade === 3) {
-        fb.className = 'reflex-note fast';
+        fb.className = 'reflex-status fast';
         fb.textContent = `${sec.toFixed(1)}s · 정답 (FSRS Good)`;
       } else if (forcedGrade === 2) {
-        fb.className = 'reflex-note warn';
+        fb.className = 'reflex-status warn';
         fb.textContent = `${sec.toFixed(1)}s · 정답이지만 느림 (FSRS Hard)`;
       } else {
-        fb.className = 'reflex-note slow';
+        fb.className = 'reflex-status slow';
         fb.textContent = `${sec.toFixed(1)}s · 오답 (FSRS Again · 재출제)`;
       }
       return;
     }
 
-    // Dynamic FSRS preview intervals based on actual recall speed (RT)!
-    const predGoodGrade = FSRS.mapRtToGrade('good', sec, state.settings.rtWeighted);
+    // Context-aware, honest RT rating buttons!
+    // - <=1.2s: 모름 / 헷갈림 / 1초 컷 (초고속)
+    // - 1.2~2.2s: 모름 / 애매함 / 통과 (Good)
+    // - >2.2s (when rtWeighted ON): 모름 / 느림 (내일 복습) / [1초 컷 비활성: 시간 초과]
+    const rtStrict = state.settings.rtWeighted;
+    const isOverTime = rtStrict && sec > 2.2;
+    const predGoodGrade = FSRS.mapRtToGrade('good', sec, rtStrict);
     const prevHard = FSRS.review(rec, 2, now, ret);
     const prevGood = FSRS.review(rec, predGoodGrade, now, ret);
 
+    const btnGood = document.querySelector('.rate-cell.good');
+    const btnHard = document.querySelector('.rate-cell.hard');
+    const btnAgain = document.querySelector('.rate-cell.again');
+
+    $('lblAgainTitle').textContent = '모름';
     $('lblAgain').textContent = '3카드 뒤 재출제';
     $('lblHard').textContent = `${prevHard.interval}일 뒤`;
-    $('lblGood').textContent = `${prevGood.interval}일 뒤`;
-    $('lblGoodTitle').textContent =
-      predGoodGrade === 4 ? '1초 컷 (초고속)' :
-      predGoodGrade === 3 ? '1초 컷' : '애매 보정';
+
+    if (sec <= 1.2) {
+      $('lblHardTitle').textContent = '헷갈림';
+      $('lblGoodTitle').textContent = '1초 컷';
+      $('lblGood').textContent = `${prevGood.interval}일 뒤 (Easy)`;
+      btnGood.disabled = false;
+    } else if (sec <= 2.2 || !rtStrict) {
+      $('lblHardTitle').textContent = '애매함';
+      $('lblGoodTitle').textContent = rtStrict ? '통과' : '1초 컷';
+      $('lblGood').textContent = `${prevGood.interval}일 뒤 (Good)`;
+      btnGood.disabled = false;
+    } else {
+      // > 2.2s with rtWeighted ON: lock out '1초 컷' honestly!
+      $('lblHardTitle').textContent = '느림 · 보류';
+      $('lblGoodTitle').textContent = '1초 컷 잠김';
+      $('lblGood').textContent = '2.2초 초과';
+      btnGood.disabled = true;
+    }
 
     document.querySelectorAll('.rate-cell').forEach(b => b.classList.remove('recommended'));
     if (sec <= 1.2) {
-      fb.className = 'reflex-note fast';
-      fb.textContent = state.settings.rtWeighted
-        ? `${sec.toFixed(1)}s · 초고속 자동화 (FSRS Easy)`
-        : `${sec.toFixed(1)}s · 반사신경 통과`;
-      document.querySelector('.rate-cell.good').classList.add('recommended');
+      fb.className = 'reflex-status fast';
+      fb.textContent = `${sec.toFixed(1)}s · 초고속 반사신경 통과 (틀렸으면 모름·헷갈림 선택)`;
+      btnGood.classList.add('recommended');
     } else if (sec <= 2.2) {
-      fb.className = 'reflex-note fast';
+      fb.className = 'reflex-status warn';
       fb.textContent = `${sec.toFixed(1)}s · 적정 반사신경 (FSRS Good)`;
-      document.querySelector('.rate-cell.good').classList.add('recommended');
+      btnGood.classList.add('recommended');
     } else if (sec <= 3.5) {
-      fb.className = 'reflex-note warn';
-      fb.textContent = state.settings.rtWeighted
-        ? `${sec.toFixed(1)}s · 2.2초 초과 (FSRS Hard 자동 보정)`
+      fb.className = 'reflex-status warn';
+      fb.textContent = isOverTime
+        ? `${sec.toFixed(1)}s · 2.2초 초과 (1초 컷 잠김 · Space로 '느림' 기록)`
         : `${sec.toFixed(1)}s · 자동화 부족 (애매 권장)`;
-      document.querySelector('.rate-cell.hard').classList.add('recommended');
+      btnHard.classList.add('recommended');
     } else {
-      fb.className = 'reflex-note slow';
-      fb.textContent = `${sec.toFixed(1)}s · 3.5초 초과 (모름 · 애매 권장)`;
-      document.querySelector('.rate-cell.again').classList.add('recommended');
+      fb.className = 'reflex-status slow';
+      fb.textContent = isOverTime
+        ? `${sec.toFixed(1)}s · 시간 초과 (1초 컷 잠김 · 모름/느림 선택)`
+        : `${sec.toFixed(1)}s · 3.5초 초과 (모름 권장)`;
+      btnAgain.classList.add('recommended');
     }
   }
 
@@ -662,16 +691,14 @@
     $('quizNextRow').classList.add('hidden');
 
     if (state.settings.quizMode) {
-      $('tapHint').classList.add('hidden');
       $('revealRow').classList.add('hidden');
       $('quizGrid').classList.remove('hidden');
       buildQuizOptions(currentCard);
       $('shortcutLegend').textContent = '선택 1 · 2 · 3 · 4 · 다음 Space · 발음 S · 되돌리기 Z';
     } else {
       $('quizGrid').classList.add('hidden');
-      $('tapHint').classList.remove('hidden');
       $('revealRow').classList.remove('hidden');
-      $('shortcutLegend').textContent = '확인 Space · 모름 ⌥ (1) · 애매 ⌘ (2) · 1초 컷 Space (3) · 다른예문 E · 발음 S · 되돌리기 Z';
+      $('shortcutLegend').textContent = '확인 Space · 모름 ⌥ (1) · 헷갈림/느림 ⌘ (2) · 1초 컷 Space (3) · 다른예문 E · 발음 S · 되돌리기 Z';
     }
 
     startPulseTimer();
@@ -684,7 +711,6 @@
     lockedElapsedMs = Math.max(100, performance.now() - cardStartMs);
     const sec = lockedElapsedMs / 1000;
 
-    $('tapHint').classList.add('hidden');
     $('revealRow').classList.add('hidden');
     $('rateRow').classList.remove('hidden');
     showRevealedDetails(sec, null, false);
