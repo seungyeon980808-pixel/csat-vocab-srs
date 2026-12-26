@@ -383,7 +383,7 @@
       fillEl.style.width = `${Math.min(100, (sec / 3.0) * 100)}%`;
       const cls = sec <= 1.5 ? 'fast' : sec <= 3.0 ? 'warn' : 'slow';
       timerEl.className = `timer mono ${cls}`;
-      fillEl.className = `pulse-fill ${cls}`;
+      fillEl.className = `card-reflex-fill ${cls}`;
       statusEl.className = `reflex-status ${cls}`;
       statusEl.textContent = sec <= 1.5 ? '반사신경' : sec <= 3.0 ? '느림' : '시간 초과';
       rafId = requestAnimationFrame(tick);
@@ -540,11 +540,10 @@
   }
 
   function renderCognitiveAids(card, rec, sec, forcedGrade) {
-    const isStruggling = isLeech(rec) || rec.lapses > 0 || sec > 1.5 || forcedGrade === 1;
     let anyShown = false;
 
     const morphRow = $('morphRow');
-    if (card.morph && isStruggling) {
+    if (card.morph) {
       morphRow.classList.remove('hidden');
       $('morphText').textContent = card.morph;
       anyShown = true;
@@ -561,13 +560,34 @@
     } else synRow.classList.add('hidden');
 
     const confBox = $('confusableBox');
-    if (card.confusables && card.confusables.length && isStruggling) {
+    if (card.confusables && card.confusables.length) {
       confBox.classList.remove('hidden');
       $('confusableList').innerHTML = card.confusables.map(c => `<b>${c.w}</b> ${c.m}`).join(' &nbsp;·&nbsp; ');
       anyShown = true;
     } else confBox.classList.add('hidden');
 
     $('aidStack').classList.toggle('hidden', !anyShown);
+    return anyShown;
+  }
+
+  function syncCardTopOffset() {
+    const drawerOpen = !$('detailsDrawer').classList.contains('hidden');
+    const memoOpen = !$('memoWrap').classList.contains('hidden');
+    const needsCompact = currentIsContext || state.settings.quizMode || drawerOpen || memoOpen;
+    $('cardTapArea').classList.toggle('compact-top', needsCompact);
+  }
+
+  function setDetailsOpen(open) {
+    $('detailsDrawer').classList.toggle('hidden', !open);
+    const btn = $('btnToggleDetails');
+    btn.classList.toggle('open', open);
+    const exCount = currentCard && !currentIsContext ? getExamples(currentCard).length : 0;
+    if (open) {
+      btn.textContent = '예문 접기';
+    } else {
+      btn.textContent = exCount > 0 ? `예문 ${exCount} · 어근` : '어근 · 상세';
+    }
+    syncCardTopOffset();
   }
 
   function showRevealedDetails(sec, forcedGrade = null, isQuiz = false) {
@@ -588,10 +608,19 @@
     $('memoWrap').classList.toggle('hidden', !rec.memo);
     $('btnToggleMemo').textContent = rec.memo ? '메모 편집' : '+ 메모';
 
-    renderCognitiveAids(currentCard, rec, sec, forcedGrade);
+    const hasAids = renderCognitiveAids(currentCard, rec, sec, forcedGrade);
 
     if (!currentIsContext || isQuiz) renderCurrentExample();
     else $('cardExampleBox').classList.add('hidden');
+
+    const hasEx = (!currentIsContext || isQuiz) && getExamples(currentCard).length > 0;
+    const hasDetails = hasAids || hasEx;
+    $('btnToggleDetails').classList.toggle('hidden', !hasDetails);
+
+    // Foveal Lock default: keep details collapsed on normal fast reviews!
+    // Auto-expand ONLY on repeated misses (Leech) or wrong quiz answers.
+    const autoOpen = hasDetails && (isLeech(rec) || forcedGrade === 1);
+    setDetailsOpen(autoOpen);
 
     const rNow = FSRS.currentRetrievability(rec, now);
     $('cardSrsMeta').textContent = rec.s > 0
@@ -755,6 +784,8 @@
     }
 
     $('answerBox').classList.add('hidden');
+    $('detailsDrawer').classList.add('hidden');
+    $('memoWrap').classList.add('hidden');
     $('rateRow').classList.add('hidden');
     $('quizNextRow').classList.add('hidden');
 
@@ -767,6 +798,7 @@
       $('revealRow').classList.remove('hidden');
     }
 
+    syncCardTopOffset();
     startPulseTimer();
   }
 
@@ -924,16 +956,6 @@
     const isDeckMode = mode === 'deck-freq' || mode === 'deck-day' || mode === 'chunks';
     // Hide deck selector completely when not in a deck mode (zero grayed-out clutter!)
     $('selectDeck').classList.toggle('hidden', !isDeckMode);
-
-    if (isDeckMode) {
-      const order = mode === 'chunks' ? 'chunks' : mode === 'deck-day' ? 'day' : 'freq';
-      const ds = getDeckStats(state.settings.deckIdx, order);
-      $('deckProgressFill').style.width = `${ds.pct}%`;
-      $('deckLearningFill').style.width = `${ds.learnPct}%`;
-    } else {
-      $('deckProgressFill').style.width = `${(masteredTotal / pool.length) * 100}%`;
-      $('deckLearningFill').style.width = `${((masteredTotal + learningTotal) / pool.length) * 100}%`;
-    }
 
     const ds = getDeckStats(state.settings.deckIdx);
     const canStage2 = ds.unlockedStage2 || state.settings.unlockStage2;
@@ -1280,10 +1302,17 @@
     $('selectDeckOrderView').addEventListener('change', renderDeckGrid);
     $('inputWordSearch').addEventListener('input', e => renderSearch(e.target.value));
 
+    $('btnToggleDetails').addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = $('detailsDrawer').classList.contains('hidden');
+      setDetailsOpen(willOpen);
+    });
+
     $('btnToggleMemo').addEventListener('click', e => {
       e.stopPropagation();
       const wrap = $('memoWrap');
       wrap.classList.toggle('hidden');
+      syncCardTopOffset();
       if (!wrap.classList.contains('hidden')) $('inputCardMemo').focus();
     });
 
@@ -1345,7 +1374,7 @@
 
     $('btnReveal').addEventListener('click', revealAnswer);
     $('cardTapArea').addEventListener('click', e => {
-      if (e.target.closest('#btnSpeak') || e.target.closest('.quiz-opt') || e.target.closest('#inputCardMemo') || e.target.closest('.ex-cycle-btn') || e.target.closest('#audioPanel') || e.target.closest('#btnToggleMemo')) return;
+      if (e.target.closest('#btnSpeak') || e.target.closest('.quiz-opt') || e.target.closest('#inputCardMemo') || e.target.closest('.ex-cycle-btn') || e.target.closest('#audioPanel') || e.target.closest('#btnToggleMemo') || e.target.closest('#btnToggleDetails')) return;
       if (timerPaused) { resumeTimer(); return; }
       if (!revealed && !state.settings.quizMode && !state.settings.audioMode) revealAnswer();
     });
@@ -1480,7 +1509,16 @@
       if (e.code === 'KeyP' && !revealed && !state.settings.audioMode) { e.preventDefault(); if (timerPaused) resumeTimer(); else pauseTimer(); return; }
       if (e.code === 'KeyX' && currentCard && !state.settings.audioMode) { e.preventDefault(); graduateCurrentCard(); return; }
       if (e.code === 'KeyS' && currentCard) { e.preventDefault(); speakText(currentCard.word, 'en-US', 0.92); return; }
-      if (e.code === 'KeyE' && currentCard && (revealed || currentIsContext)) { e.preventDefault(); cycleExample(); return; }
+      if (e.code === 'KeyE' && currentCard && (revealed || currentIsContext)) {
+        e.preventDefault();
+        if (currentIsContext) { cycleExample(); return; }
+        if ($('detailsDrawer').classList.contains('hidden')) {
+          if (!$('btnToggleDetails').classList.contains('hidden')) setDetailsOpen(true);
+        } else {
+          cycleExample();
+        }
+        return;
+      }
 
       if (state.settings.audioMode) {
         if (e.code === 'Space') { e.preventDefault(); $('btnAudioPlay').click(); }

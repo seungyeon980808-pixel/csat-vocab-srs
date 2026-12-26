@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="manifest" href="manifest.json" />
   <title>VOCAB — 1초 컷 수능 영단어</title>
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="shell">
@@ -78,10 +78,9 @@
 
         <!-- Floating Apple Card (Fixed Height = 0px Layout Shift) -->
         <article id="flashcard" class="card">
-          <!-- Quiet 2px Deck Progress along very top edge -->
-          <div class="card-progress-track" aria-hidden="true">
-            <div id="deckLearningFill" class="card-progress-fill learning" style="width:0%"></div>
-            <div id="deckProgressFill" class="card-progress-fill" style="width:0%"></div>
+          <!-- Peripheral Top Reflex Hairline (feel 1.5s / 3.0s without looking down) -->
+          <div class="card-reflex-track" aria-hidden="true">
+            <div id="pulseFill" class="card-reflex-fill fast"></div>
           </div>
 
           <div class="card-head">
@@ -97,7 +96,7 @@
             </div>
           </div>
 
-          <!-- Stable Top-Anchored Center -->
+          <!-- Foveal-Locked Center (0px word shift on reveal) -->
           <div id="cardTapArea" class="card-center">
             <!-- Hands-Free Audio Mode Panel -->
             <div id="audioPanel" class="audio-panel hidden">
@@ -141,52 +140,49 @@
             <!-- 4-Choice Speed Quiz Options -->
             <div id="quizGrid" class="quiz-grid hidden"></div>
 
-            <!-- Clean Revealed Answer -->
+            <!-- Tight Foveal Revealed Answer (10px directly under word) -->
             <div id="answerBox" class="answer hidden">
-              <div class="answer-top">
-                <span id="cardPron" class="pron-pill">프로바이드</span>
-                <span id="leechPill" class="leech-pill hidden">반복 오답</span>
-              </div>
-
               <div id="cardMeaning" class="meaning">제공하다, 공급하다, 준비하다</div>
 
-              <!-- Subtle Cognitive Aids (only when relevant) -->
-              <div id="aidStack" class="aid-stack hidden">
-                <div id="morphRow" class="aid-row morph hidden"><span class="aid-tag">어근</span><span id="morphText"></span></div>
-                <div id="synAntRow" class="aid-row syn hidden"><span class="aid-tag">연관</span><span id="synAntText"></span></div>
-                <div id="confusableBox" class="aid-row conf hidden"><span class="aid-tag">혼동</span><span id="confusableList"></span></div>
+              <div class="answer-inline-bar">
+                <span id="cardPron" class="pron-inline">프로바이드</span>
+                <span id="leechPill" class="leech-pill hidden">반복 오답</span>
+                <button id="btnToggleDetails" class="inline-chip" title="예문 · 어근 펼치기 / 다음 예문 (E)">예문 · 어근</button>
+                <button id="btnToggleMemo" class="inline-chip">+ 메모</button>
               </div>
 
-              <!-- Rotating Real CSAT Exam Quotation -->
-              <blockquote id="cardExampleBox" class="quote">
-                <div class="quote-head-row">
-                  <span id="exampleCounter" class="quote-cap muted-cap">기출 1/4</span>
-                  <button id="btnCycleEx" class="ex-cycle-btn hidden" title="다른 연도 예문 (E)">다른 예문</button>
-                </div>
-                <p id="cardExample"></p>
-              </blockquote>
-
-              <!-- On-demand Memo + Quiet FSRS Footer -->
-              <div class="answer-meta-row">
-                <span id="cardSrsMeta" class="srs-meta mono">신규</span>
-                <button id="btnToggleMemo" class="ghost-link small">+ 메모</button>
-              </div>
               <div id="memoWrap" class="memo-wrap hidden">
                 <input id="inputCardMemo" type="text" class="memo-input" placeholder="기억 힌트 · 다의어 메모 (자동 저장)" />
+              </div>
+
+              <!-- Collapsible Details Drawer (hidden by default so eyes stay locked!) -->
+              <div id="detailsDrawer" class="details-drawer hidden">
+                <div id="aidStack" class="aid-stack hidden">
+                  <div id="morphRow" class="aid-row morph hidden"><span class="aid-tag">어근</span><span id="morphText"></span></div>
+                  <div id="synAntRow" class="aid-row syn hidden"><span class="aid-tag">연관</span><span id="synAntText"></span></div>
+                  <div id="confusableBox" class="aid-row conf hidden"><span class="aid-tag">혼동</span><span id="confusableList"></span></div>
+                </div>
+
+                <blockquote id="cardExampleBox" class="quote">
+                  <div class="quote-head-row">
+                    <span id="exampleCounter" class="quote-cap muted-cap">기출 1/4</span>
+                    <button id="btnCycleEx" class="ex-cycle-btn hidden" title="다른 연도 예문 (E)">다른 예문</button>
+                  </div>
+                  <p id="cardExample"></p>
+                </blockquote>
+
+                <div class="drawer-meta">
+                  <span id="cardSrsMeta" class="srs-meta mono">신규</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Unified Reflex Pulse Bar + Dynamic Action Dock (Zero Disabled Buttons!) -->
+          <!-- Clean Action Dock (Zero Redundant Progress Bar, Zero Disabled Buttons) -->
           <div id="actionDock" class="action-dock">
-            <div class="reflex-dock-bar">
-              <div class="reflex-dock-top">
-                <span id="reflexFeedback" class="reflex-status fast">반사신경</span>
-                <button id="reflexTimer" class="timer mono fast" title="클릭 시 일시정지 / 재개 (P)">0.0s</button>
-              </div>
-              <div class="pulse-track" aria-hidden="true">
-                <div id="pulseFill" class="pulse-fill fast"></div>
-              </div>
+            <div class="reflex-dock-top">
+              <span id="reflexFeedback" class="reflex-status fast">반사신경</span>
+              <button id="reflexTimer" class="timer mono fast" title="클릭 시 일시정지 / 재개 (P)">0.0s</button>
             </div>
 
             <div id="revealRow" class="dock-buttons">
@@ -550,7 +546,7 @@
             <span>헷갈림 · 보류</span><b>⌘ (2)</b>
             <span>이미 앎 (90일 졸업)</span><b>X</b>
             <span>일시정지 / 재개</span><b>P</b>
-            <span>다른 기출 예문 / 발음</span><b>E / S</b>
+            <span>예문·어근 펼치기 / 발음</span><b>E / S</b>
             <span>직전 평가 취소</span><b>Z</b>
           </div>
         </div>
@@ -578,6 +574,6 @@
   <script src="fsrs.js?v=5"></script>
   <script src="vocab_data.js?v=5"></script>
   <script src="chunks_data.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

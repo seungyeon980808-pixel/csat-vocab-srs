@@ -1,12 +1,12 @@
-const CACHE_NAME = 'vocab-fsrs-v5';
+const CACHE_NAME = 'vocab-fsrs-v6';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=5',
+  './styles.css?v=6',
   './fsrs.js?v=5',
   './vocab_data.js?v=5',
   './chunks_data.js?v=5',
-  './app.js?v=5',
+  './app.js?v=6',
   './manifest.json',
   './icon.svg',
 ];
