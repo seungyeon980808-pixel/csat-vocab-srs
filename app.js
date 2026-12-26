@@ -379,6 +379,14 @@
     function tick() {
       if (timerPaused || revealed || state.settings.audioMode) return;
       const sec = (performance.now() - cardStartMs) / 1000;
+      if (state.settings.rtWeighted && !state.settings.quizMode && !currentIsContext && sec >= 3.0) {
+        timerEl.textContent = '3.0s';
+        fillEl.style.width = '100%';
+        timerEl.className = 'timer mono slow';
+        fillEl.className = 'card-reflex-fill slow';
+        revealAnswer(3050);
+        return;
+      }
       timerEl.textContent = `${sec.toFixed(1)}s`;
       fillEl.style.width = `${Math.min(100, (sec / 3.0) * 100)}%`;
       const cls = sec <= 1.5 ? 'fast' : sec <= 3.0 ? 'warn' : 'slow';
@@ -690,7 +698,7 @@
       $('kbdAgain').textContent = 'Space';
       btnAgain.classList.add('recommended');
       fb.className = 'reflex-status slow';
-      fb.textContent = '3.0초 초과';
+      fb.textContent = '3.0초 초과 · 자동 공개';
     }
   }
 
@@ -802,13 +810,13 @@
     startPulseTimer();
   }
 
-  function revealAnswer() {
+  function revealAnswer(forcedMs = null) {
     if (!currentCard || revealed || state.settings.quizMode || state.settings.audioMode) return;
     if (timerPaused) { resumeTimer(); return; }
     revealed = true;
     revealTimestampMs = performance.now();
     stopPulseTimer();
-    lockedElapsedMs = Math.max(100, performance.now() - cardStartMs);
+    lockedElapsedMs = forcedMs ?? Math.max(100, performance.now() - cardStartMs);
     const sec = lockedElapsedMs / 1000;
 
     $('revealRow').classList.add('hidden');
